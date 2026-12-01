@@ -53,7 +53,7 @@ python -m ingestion.todoist --days 30                 # snapshot of projects/tas
 ```
 
 ## Milestones
-- [ ] **M0** Repo, README, architecture; Garmin access; raw JSON landed
+- [x] **M0** Repo, README, architecture; Garmin access; raw JSON landed
 - [ ] **M1** Todoist + application-tracker ingestion; DuckDB raw tables
 - [ ] **M2** dbt staging/marts + tests
 - [ ] **M3** Orchestration schedule

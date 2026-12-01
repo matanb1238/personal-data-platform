@@ -45,12 +45,13 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   the repo is public; the export is never committed). Columns: id, company, role, track, source,
   applied_date, status, last_update, notes. Empty date = unknown. Landed as a daily snapshot. (M1)
 
-## Status (2026-11-03)
-- Done: M0 (Garmin raw, profiled in `docs/garmin-notes.md`); Todoist extractor; tracker extractor
-  (`ingestion/tracker.py`, 45 applications, values kept as raw strings).
-- Current: M1 — DuckDB raw tables.
+## Status (2026-12-01)
+- Done: M0; all 3 extractors (Garmin, Todoist, tracker). Raw: Garmin 2026-09-30→11-30 (62 days, 9 activities,
+  sleep on 23 nights); Todoist completed to 11-15 + snapshots 11-01/11-15; tracker snapshot 11-03 (45 rows).
+- Current: M1 — DuckDB raw tables (`load_raw.py` not started).
 - Next: `load_raw.py` → `data/warehouse.duckdb`, one raw table per entity + `dt`, `_source_file`, `_loaded_at`.
-- Blockers: Garmin history thin (1 activity, sleep on 2 of 33 nights) until the bulk export arrives.
+- Blockers: no scheduler yet, so snapshot days without a run are lost; tracker export stale since 11-03
+  (re-export on request); Garmin bulk export not requested yet.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
