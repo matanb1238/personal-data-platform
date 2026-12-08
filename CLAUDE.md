@@ -26,6 +26,8 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   list needs `setuptools<81` in the venv (for `pkg_resources`). Not a project dependency.
 
 ## Architecture & conventions
+- `mcp_server/server.py` — read-only MCP server over the warehouse; run by file path (no cwd needed):
+  `.venv\Scripts\python.exe <repo>\mcp_server\server.py`. Never print() there (stdout = protocol).
 - `ingestion/<source>.py` — one extractor per source, run as `python -m ingestion.<source> --days N`.
 - Raw layer is immutable: `data/raw/<source>/<entity>/dt=YYYY-MM-DD.json` (Hive-style partitions).
 - Loads are idempotent: re-running a day overwrites that day's file.
@@ -55,15 +57,12 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   applied_date, status, last_update, notes. Empty date = unknown. Landed as a daily snapshot. (M1)
 
 ## Status (2026-12-08)
-- Done: M0; 3 extractors; SCRUM-10 — `ingestion/load_raw.py` (7 raw tables, full refresh + lineage) and
-  `python -m pipeline.daily` (log in `<warehouse dir>/logs/daily.log`, exit 1 on any failed step). Garmin raw 09-30→12-08.
-- Also done 12-08: SCRUM-13 dbt (`dbt/`, run via `python -m pipeline.transform build`, also the last step of
-  `pipeline.daily`): stg_garmin__activities, stg_tracker__applications, fct_weekly_training, fct_applications; 16/16 pass.
-- Current: SCRUM-11 in progress (scheduled task created 12-08); confirm the first unattended run (12-09) and
-  decide how the tracker export gets refreshed (stale since 11-03).
-- Next: SCRUM-12 MCP server over the warehouse (due 2027-01-04).
-- Blockers: no scheduler yet, so snapshot days without a run are lost; tracker export stale since 11-03
-  (re-export on request); Garmin bulk export not requested yet.
+- Done: M0; 3 extractors; SCRUM-10 load_raw + `pipeline.daily`; SCRUM-13 dbt (4 models, 16/16 tests). Garmin raw 09-30→12-08.
+- Done 12-08: SCRUM-12 — `mcp_server/server.py` (mcp 2.x `MCPServer`, stdio): list_tables, describe_table,
+  run_query (read-only, external access off, one SELECT, 200-row cap). Accepted: Claude Desktop answered 54.1 km / 8 runs.
+- Current: SCRUM-11 — confirm the first unattended run (12-09); decide how the tracker export gets refreshed.
+- Next: SCRUM-14 domain tools (weekly_training, application_funnel) + daily summary file.
+- Blockers: tracker export stale since 11-03 (re-export on request); Garmin bulk export not requested yet.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:

@@ -38,12 +38,16 @@ flowchart LR
 - **Schedule first, orchestrate later.** Task Scheduler runs the daily entrypoint now so snapshot days stop getting lost; Airflow takes over the same entrypoint once there are dependencies, retries and backfills to manage.
 - **Raw is immutable.** Every API response lands as-is in `data/raw/<source>/<entity>/dt=YYYY-MM-DD.json`. Transformations never touch raw, so any model can be rebuilt from scratch.
 - **Unstable source, planned fallback.** The Garmin API wrapper is unofficial and has broken before when Garmin changed auth. The official bulk export covers history and acts as a fallback.
+- **LLM access with least privilege.** The MCP server opens a short-lived read-only DuckDB connection per call
+  (never holding the lock the daily writer needs), turns off file/URL access, accepts one parsed `SELECT` only
+  and caps rows. Safety lives in the engine and the code, not in the prompt.
 - **Idempotent loads.** Re-running a day overwrites that day's partition; no duplicates.
 
 ## Repo layout
 ```
 ingestion/      Python extractors, one module per source, + load_raw (raw JSON → DuckDB)
 pipeline/       daily entrypoint the scheduler calls
+mcp_server/     read-only MCP server so Claude can query the warehouse
 data/raw/       landed raw JSON (gitignored)
 dbt/            dbt project: staging (stg_*) and marts (fct_weekly_training, fct_applications) + tests
 docs/           notes and diagrams
@@ -57,6 +61,7 @@ cp .env.example .env                                  # Garmin login, Todoist to
 python -m ingestion.garmin --days 30                  # first run: interactive login (MFA if enabled)
 python -m pipeline.daily                              # every day: last 3 days from all sources → DuckDB → dbt
 python -m pipeline.transform build                    # dbt only: models + tests
+claude mcp add pdp-warehouse -- <repo>/.venv/Scripts/python.exe <repo>/mcp_server/server.py
 ```
 `pipeline.daily` runs each extractor (`ingestion.garmin`, `ingestion.todoist`, `ingestion.tracker`), then
 `ingestion.load_raw`, which rebuilds one `raw.<source>_<entity>` table per raw folder, then `dbt build`

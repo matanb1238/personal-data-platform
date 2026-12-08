@@ -3,3 +3,4 @@ python-dotenv>=1.0
 duckdb>=2.0
 requests>=2.31
 dbt-duckdb>=1.11
+mcp>=2.3
