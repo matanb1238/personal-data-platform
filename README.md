@@ -16,7 +16,8 @@ flowchart LR
     D --> S[dbt staging]
     S --> M[dbt marts<br/>fct_workouts · fct_tasks<br/>fct_applications · dim_date]
     M --> B[Dashboard]
-    O[Orchestrator<br/>Dagster/Airflow] -.schedules.-> I
+    M --> P[MCP server<br/>read-only SQL for Claude]
+    O[Scheduler<br/>Task Scheduler → Airflow] -.schedules.-> I
     O -.schedules.-> S
 ```
 
@@ -26,11 +27,15 @@ flowchart LR
 | Ingestion | Python 3.12+ (developed on 3.13), `garminconnect` | M0 |
 | Raw storage | JSON files → DuckDB | M0–M1 |
 | Transformation | dbt (dbt-duckdb) | M2 |
-| Orchestration | Dagster or Airflow | M3 |
-| Dashboard + cloud | TBD | M4 |
+| Scheduling | Windows Task Scheduler (interim) | M1 |
+| Agent access | MCP server (official Python SDK) | M3 |
+| Orchestration | Airflow | M4 |
+| Dashboard + cloud | TBD | M5 |
 
 ## Design decisions
-- **Local-first.** DuckDB on a laptop until the model is proven; one cloud provider in M4.
+- **Local-first.** DuckDB on a laptop until the model is proven; one cloud provider in M5.
+- **Private data stays out of the repo.** The repo is public; the warehouse file and the tracker export live outside it (paths in `.env`).
+- **Schedule first, orchestrate later.** Task Scheduler runs the daily entrypoint now so snapshot days stop getting lost; Airflow takes over the same entrypoint once there are dependencies, retries and backfills to manage.
 - **Raw is immutable.** Every API response lands as-is in `data/raw/<source>/<entity>/dt=YYYY-MM-DD.json`. Transformations never touch raw, so any model can be rebuilt from scratch.
 - **Unstable source, planned fallback.** The Garmin API wrapper is unofficial and has broken before when Garmin changed auth. The official bulk export covers history and acts as a fallback.
 - **Idempotent loads.** Re-running a day overwrites that day's partition; no duplicates.
@@ -54,8 +59,9 @@ python -m ingestion.todoist --days 30                 # snapshot of projects/tas
 
 ## Milestones
 - [x] **M0** Repo, README, architecture; Garmin access; raw JSON landed
-- [ ] **M1** Todoist + application-tracker ingestion; DuckDB raw tables
+- [ ] **M1** Todoist + application-tracker ingestion; DuckDB raw tables; daily scheduled run
 - [ ] **M2** dbt staging/marts + tests
-- [ ] **M3** Orchestration schedule
-- [ ] **M4** Dashboard + cloud migration
-- [ ] **M5** (optional) Agent layer: MCP server over the warehouse (read-only SQL) + a scheduled weekly-review agent
+- [ ] **M3** MCP server over the warehouse (read-only SQL) + daily summary
+- [ ] **M4** Orchestration with Airflow
+- [ ] **M5** Dashboard + cloud migration
+- [ ] **M6** (optional) Scheduled weekly-review agent

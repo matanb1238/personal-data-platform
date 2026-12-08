@@ -32,6 +32,11 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - One failing day/entity must not kill the run (log a warning, continue).
 - Always write files with `encoding="utf-8"` (Hebrew activity names; Windows default is cp1252).
 - `data/raw/` and `*.duckdb` are gitignored.
+- Warehouse: DuckDB file **outside the repo**, path in `WAREHOUSE_PATH` (`.env`) — the repo is public and
+  the tables hold private data (decided 2026-12-08).
+- Daily entrypoint: `python -m pipeline.daily` (ingest last days + load). Windows Task Scheduler runs it
+  until Airflow (M4) takes over the same entrypoint (decided 2026-12-08).
+- Tasks are tracked in Jira (matanb.atlassian.net, project SCRUM): epic A = SCRUM-5, epic B = SCRUM-6.
 
 ## Sources
 - **Garmin**: `garminconnect` >= 0.3 (unofficial, breaks when Garmin changes auth).
@@ -48,8 +53,8 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 ## Status (2026-12-01)
 - Done: M0; all 3 extractors (Garmin, Todoist, tracker). Raw: Garmin 2026-09-30→11-30 (62 days, 9 activities,
   sleep on 23 nights); Todoist completed to 11-15 + snapshots 11-01/11-15; tracker snapshot 11-03 (45 rows).
-- Current: M1 — DuckDB raw tables (`load_raw.py` not started).
-- Next: `load_raw.py` → `data/warehouse.duckdb`, one raw table per entity + `dt`, `_source_file`, `_loaded_at`.
+- Current: M1 — SCRUM-10 in progress (due 12-14): `load_raw.py` + `pipeline.daily`, not started in code.
+- Next: `load_raw.py` → DuckDB at `WAREHOUSE_PATH`, one raw table per entity + `dt`, `_source_file`, `_loaded_at`.
 - Blockers: no scheduler yet, so snapshot days without a run are lost; tracker export stale since 11-03
   (re-export on request); Garmin bulk export not requested yet.
 
@@ -59,9 +64,11 @@ done / current milestone / next step / blockers), then commit and push.
 Unpushed status is invisible to the rest of my system (other agents read this file from GitHub).
 
 ## Roadmap
+Re-ordered 2026-12-08 to match the Jira build sprint (MCP moved up from optional M5).
 - M0 Repo + Garmin raw landing
-- M1 Todoist + application tracker; DuckDB raw tables
-- M2 dbt staging/marts (fct_workouts, fct_tasks, fct_applications, dim_date) + tests
-- M3 Orchestration — Airflow (decided 2026-11-02; more common in Israeli DE job postings)
-- M4 Dashboard + one cloud (BigQuery likely)
-- M5 (optional) MCP server over the warehouse + weekly-review agent
+- M1 Todoist + application tracker; DuckDB raw tables + `pipeline.daily` + Task Scheduler (SCRUM-10/11, due 12-17)
+- M2 dbt staging/marts (fct_workouts, fct_tasks, fct_applications, dim_date) + tests (SCRUM-13, due 12-28)
+- M3 MCP server over the warehouse + daily summary file (SCRUM-12/14, due 2027-01-08)
+- M4 Orchestration — Airflow (decided 2026-11-02; more common in Israeli DE job postings), replaces Task Scheduler
+- M5 Dashboard + one cloud (BigQuery likely)
+- M6 (optional) weekly-review agent
