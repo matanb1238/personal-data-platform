@@ -36,8 +36,9 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   the tables hold private data (decided 2026-12-08).
 - Daily entrypoint: `python -m pipeline.daily` (ingest last days + load). Windows Task Scheduler runs it
   until Airflow (M4) takes over the same entrypoint (decided 2026-12-08).
-  Task "PDP daily pipeline": daily 07:30, venv `pythonw.exe` (no window), start-in = repo root, runs after a
-  missed start and on battery, 30-min limit, only while Matan is logged on. Check: `Get-ScheduledTaskInfo
+  Task "PDP daily pipeline": daily 07:30, runs `scripts/run_daily.cmd` (window shows the run and stays open
+  until a key, auto-closes after 11 h; passes the exit code on), start-in = repo root, runs after a missed
+  start and on battery, 12-h limit, only while Matan is logged on. Check: `Get-ScheduledTaskInfo
   -TaskName "PDP daily pipeline"` (LastTaskResult 0 = ok) and the tail of `<warehouse dir>/logs/daily.log`.
 - Tasks are tracked in Jira (matanb.atlassian.net, project SCRUM): epic A = SCRUM-5, epic B = SCRUM-6.
 
