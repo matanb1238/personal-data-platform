@@ -31,7 +31,19 @@ MAX_ROWS = 200
 # Claude starts this process from its own folder, so load .env by full path.
 load_dotenv(PROJECT_ROOT / ".env")
 
-mcp = MCPServer("pdp-warehouse")
+# Sent to the client when it connects: tells Claude WHEN to reach for this server, so the
+# user can ask "how much did I run in November?" without naming it.
+INSTRUCTIONS = """\
+Matan's own personal data, refreshed daily from his accounts. Use these tools for any question
+about Matan himself in these areas, instead of memory, notes or files:
+- Running and training (Garmin): runs, distance (km), pace, duration, heart rate, weekly volume,
+  longest run, training effect, VO2max.
+- Sleep and daily health (Garmin): sleep, steps, daily stats.
+- Tasks and productivity (Todoist): projects, open tasks, completed tasks.
+- Job search (application tracker): companies applied to, status, funnel, days since applying.
+Start with list_tables / describe_table, then run_query. Prefer the marts and staging schemas."""
+
+mcp = MCPServer("pdp-warehouse", instructions=INSTRUCTIONS)
 
 
 # ---------------------------------------------------------------- DB helpers (done)
@@ -81,7 +93,7 @@ READ_ONLY = ToolAnnotations(read_only_hint=True)
 
 @mcp.tool(annotations=READ_ONLY)
 def list_tables() -> list[dict]:
-    """List every table and view in Matan's personal data warehouse (DuckDB).
+    """List the tables in Matan's personal data: Garmin runs/sleep/daily stats, Todoist tasks, job applications.
 
     Schemas, from raw to clean:
       - raw:     source data as landed (Garmin, Todoist, job-application tracker); messy, nested.
@@ -121,7 +133,10 @@ def describe_table(table: str) -> list[dict]:
 
 @mcp.tool(annotations=READ_ONLY)
 def run_query(sql: str) -> dict:
-    """Run one read-only SQL query (DuckDB dialect) and return {columns, rows, truncated}.
+    """Answer questions about Matan's runs, sleep, tasks or job applications with one SQL query.
+
+    Read-only, DuckDB dialect; returns {columns, rows, truncated}.
+    Examples: km run in a month, runs per week, pace trend, open applications by status.
 
     Only a single SELECT (or WITH ... SELECT) is accepted; anything else is rejected.
     At most 200 rows come back; truncated=true means there were more, so aggregate
