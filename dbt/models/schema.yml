@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: stg_garmin__activities
+    description: Garmin activities, renamed and typed. Units are explicit in the column names.
+    columns:
+      - name: activity_id
+        data_tests: [unique, not_null]
+      - name: activity_date
+        data_tests: [not_null]
+
+  - name: stg_tracker__applications
+    description: Application-tracker snapshots. Grain is (application_id, snapshot_date).
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "application_id || '|' || snapshot_date"
+    columns:
+      - name: application_id
+        data_tests: [not_null]
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [target, applied, screening, assessment, interview, offer, rejected, closed, inbound, failed]
+
+  - name: fct_weekly_training
+    description: Running volume per ISO week (Monday start); weeks without runs have runs = 0.
+    columns:
+      - name: week_start
+        data_tests: [unique, not_null]
+
+  - name: fct_applications
+    description: One row per application with its latest known status.
+    columns:
+      - name: application_id
+        data_tests: [unique, not_null]
+      - name: status_group
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_applied, open, offer, closed]

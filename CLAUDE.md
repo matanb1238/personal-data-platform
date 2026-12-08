@@ -57,8 +57,11 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 ## Status (2026-12-08)
 - Done: M0; 3 extractors; SCRUM-10 — `ingestion/load_raw.py` (7 raw tables, full refresh + lineage) and
   `python -m pipeline.daily` (log in `<warehouse dir>/logs/daily.log`, exit 1 on any failed step). Garmin raw 09-30→12-08.
-- Current: M1 — SCRUM-11 in progress (due 12-17): scheduled task created 12-08, manual run OK (result 0).
-- Next: confirm the first unattended 07:30 run (12-09); decide how the tracker export gets refreshed; then SCRUM-13 dbt.
+- Also done 12-08: SCRUM-13 dbt (`dbt/`, run via `python -m pipeline.transform build`, also the last step of
+  `pipeline.daily`): stg_garmin__activities, stg_tracker__applications, fct_weekly_training, fct_applications; 16/16 pass.
+- Current: SCRUM-11 in progress (scheduled task created 12-08); confirm the first unattended run (12-09) and
+  decide how the tracker export gets refreshed (stale since 11-03).
+- Next: SCRUM-12 MCP server over the warehouse (due 2027-01-04).
 - Blockers: no scheduler yet, so snapshot days without a run are lost; tracker export stale since 11-03
   (re-export on request); Garmin bulk export not requested yet.
 

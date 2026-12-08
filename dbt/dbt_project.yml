@@ -1,0 +1,16 @@
+name: pdp
+version: "1.0.0"
+profile: pdp
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+models:
+  pdp:
+    staging:
+      +schema: staging
+      +materialized: view    # cheap: always reads the latest raw tables
+    marts:
+      +schema: marts
+      +materialized: table   # what the MCP server and dashboards query

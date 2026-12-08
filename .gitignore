@@ -6,3 +6,9 @@ data/raw/*
 *.duckdb
 .idea/
 explore.py
+
+# dbt artifacts
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
