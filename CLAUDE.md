@@ -36,6 +36,9 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   the tables hold private data (decided 2026-12-08).
 - Daily entrypoint: `python -m pipeline.daily` (ingest last days + load). Windows Task Scheduler runs it
   until Airflow (M4) takes over the same entrypoint (decided 2026-12-08).
+  Task "PDP daily pipeline": daily 07:30, venv `pythonw.exe` (no window), start-in = repo root, runs after a
+  missed start and on battery, 30-min limit, only while Matan is logged on. Check: `Get-ScheduledTaskInfo
+  -TaskName "PDP daily pipeline"` (LastTaskResult 0 = ok) and the tail of `<warehouse dir>/logs/daily.log`.
 - Tasks are tracked in Jira (matanb.atlassian.net, project SCRUM): epic A = SCRUM-5, epic B = SCRUM-6.
 
 ## Sources
@@ -53,8 +56,8 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 ## Status (2026-12-08)
 - Done: M0; 3 extractors; SCRUM-10 — `ingestion/load_raw.py` (7 raw tables, full refresh + lineage) and
   `python -m pipeline.daily` (log in `<warehouse dir>/logs/daily.log`, exit 1 on any failed step). Garmin raw 09-30→12-08.
-- Current: M1 — SCRUM-11 (due 12-17): Task Scheduler daily 07:30 running `pipeline.daily`.
-- Next: SCRUM-11, then SCRUM-13 dbt (due 12-28).
+- Current: M1 — SCRUM-11 in progress (due 12-17): scheduled task created 12-08, manual run OK (result 0).
+- Next: confirm the first unattended 07:30 run (12-09); decide how the tracker export gets refreshed; then SCRUM-13 dbt.
 - Blockers: no scheduler yet, so snapshot days without a run are lost; tracker export stale since 11-03
   (re-export on request); Garmin bulk export not requested yet.
 
