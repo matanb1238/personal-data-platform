@@ -50,11 +50,11 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   the repo is public; the export is never committed). Columns: id, company, role, track, source,
   applied_date, status, last_update, notes. Empty date = unknown. Landed as a daily snapshot. (M1)
 
-## Status (2026-12-01)
-- Done: M0; all 3 extractors (Garmin, Todoist, tracker). Raw: Garmin 2026-09-30→11-30 (62 days, 9 activities,
-  sleep on 23 nights); Todoist completed to 11-15 + snapshots 11-01/11-15; tracker snapshot 11-03 (45 rows).
-- Current: M1 — SCRUM-10 in progress (due 12-14): `load_raw.py` + `pipeline.daily`, not started in code.
-- Next: `load_raw.py` → DuckDB at `WAREHOUSE_PATH`, one raw table per entity + `dt`, `_source_file`, `_loaded_at`.
+## Status (2026-12-08)
+- Done: M0; 3 extractors; SCRUM-10 — `ingestion/load_raw.py` (7 raw tables, full refresh + lineage) and
+  `python -m pipeline.daily` (log in `<warehouse dir>/logs/daily.log`, exit 1 on any failed step). Garmin raw 09-30→12-08.
+- Current: M1 — SCRUM-11 (due 12-17): Task Scheduler daily 07:30 running `pipeline.daily`.
+- Next: SCRUM-11, then SCRUM-13 dbt (due 12-28).
 - Blockers: no scheduler yet, so snapshot days without a run are lost; tracker export stale since 11-03
   (re-export on request); Garmin bulk export not requested yet.
 

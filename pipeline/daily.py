@@ -1,0 +1,97 @@
+"""Daily run: ingest the last few days from every source, then rebuild the DuckDB raw tables.
+
+Usage:
+    python -m pipeline.daily            # last 3 days (default)
+    python -m pipeline.daily --days 7
+
+This is the one entrypoint the scheduler calls (Task Scheduler now, Airflow later).
+Each step runs on its own: a failing source is logged and the rest still run, and the load
+always runs so the warehouse reflects whatever raw data exists. The exit code is 1 if any
+step failed, so the scheduler can show the run as failed.
+
+The log is appended to <warehouse folder>/logs/daily.log (outside the repo; it can hold
+private details such as company names in error messages).
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import sys
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from ingestion import garmin, load_raw, todoist, tracker
+
+log = logging.getLogger("pipeline.daily")
+
+
+def setup_logging() -> Path:
+    log_file = load_raw.get_warehouse_path().parent / "logs" / "daily.log"
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        handlers=[logging.StreamHandler(), logging.FileHandler(log_file, encoding="utf-8")],
+    )
+    return log_file
+
+
+def run_garmin(start: date, end: date) -> None:
+    # A scheduled run has no one to type an MFA code: if the cached tokens expired,
+    # the login prompt fails here and the step is reported as failed.
+    garmin.extract(garmin.get_client(), start, end)
+
+
+def run_todoist(start: date, end: date) -> None:
+    session = todoist.get_session()
+    todoist.extract_snapshots(session, date.today())
+    todoist.extract_completed(session, start, end)
+
+
+def run_tracker(start: date, end: date) -> None:
+    export = Path(os.getenv("TRACKER_EXPORT_PATH", ""))
+    if export.is_file():
+        age = (datetime.now() - datetime.fromtimestamp(export.stat().st_mtime)).days
+        if age >= 1:
+            log.warning("tracker export is %d days old; today's snapshot repeats that state", age)
+    rows = tracker.parse_table(tracker.read_export())
+    tracker.land("applications", date.today(), rows)
+    log.info("Landed %d applications (snapshot %s)", len(rows), date.today())
+
+
+def run_load(start: date, end: date) -> None:
+    counts = load_raw.load_all()
+    if len(counts) < len(load_raw.find_entities()):
+        raise RuntimeError("some raw tables failed to load (see warnings above)")
+
+
+STEPS = [("garmin", run_garmin), ("todoist", run_todoist), ("tracker", run_tracker), ("load_raw", run_load)]
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--days", type=int, default=3)
+    a = p.parse_args()
+    end = date.today()
+    start = end - timedelta(days=a.days - 1)
+
+    log_file = setup_logging()
+    log.info("=== daily run %s..%s ===", start, end)
+    failed = []
+    for name, step in STEPS:
+        try:
+            step(start, end)
+            log.info("step %s: ok", name)
+        except (Exception, SystemExit) as exc:  # SystemExit: missing env var / file in a source
+            failed.append(name)
+            log.error("step %s: FAILED: %s", name, exc)
+
+    if failed:
+        log.error("=== daily run FAILED (%s); log: %s ===", ", ".join(failed), log_file)
+        sys.exit(1)
+    log.info("=== daily run OK; log: %s ===", log_file)
+
+
+if __name__ == "__main__":
+    main()

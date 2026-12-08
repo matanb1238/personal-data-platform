@@ -42,7 +42,8 @@ flowchart LR
 
 ## Repo layout
 ```
-ingestion/      Python extractors, one module per source
+ingestion/      Python extractors, one module per source, + load_raw (raw JSON → DuckDB)
+pipeline/       daily entrypoint the scheduler calls
 data/raw/       landed raw JSON (gitignored)
 dbt/            dbt project (M2)
 docs/           notes and diagrams
@@ -52,10 +53,12 @@ docs/           notes and diagrams
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env                                  # fill in Garmin email/password and Todoist token
+cp .env.example .env                                  # Garmin login, Todoist token, tracker export + warehouse paths
 python -m ingestion.garmin --days 30                  # first run: interactive login (MFA if enabled)
-python -m ingestion.todoist --days 30                 # snapshot of projects/tasks + completed tasks
+python -m pipeline.daily                              # every day: last 3 days from all sources → DuckDB
 ```
+`pipeline.daily` runs each extractor (`ingestion.garmin`, `ingestion.todoist`, `ingestion.tracker`) and then
+`ingestion.load_raw`, which rebuilds one `raw.<source>_<entity>` table per raw folder. Each one can also run on its own.
 
 ## Milestones
 - [x] **M0** Repo, README, architecture; Garmin access; raw JSON landed
