@@ -14,22 +14,22 @@ stdout is the MCP protocol channel: never print() here; log to stderr.
 """
 from __future__ import annotations
 
-import os
-from contextlib import contextmanager
+import sys
+from datetime import date
 from pathlib import Path
-from typing import Iterator
+from typing import Literal
+
+# Claude Desktop runs this file by path, which puts mcp_server/ (not the repo) on sys.path;
+# add the repo root so `from mcp_server import ...` works either way.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import duckdb
-from dotenv import load_dotenv
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-MAX_ROWS = 200
-
-# Claude starts this process from its own folder, so load .env by full path.
-load_dotenv(PROJECT_ROOT / ".env")
+from mcp_server import metrics
+from mcp_server.db import check_select, connect, fetch
 
 # Sent to the client when it connects: tells Claude WHEN to reach for this server, so the
 # user can ask "how much did I run in November?" without naming it.
@@ -41,47 +41,11 @@ about Matan himself in these areas, instead of memory, notes or files:
 - Sleep and daily health (Garmin): sleep, steps, daily stats.
 - Tasks and productivity (Todoist): projects, open tasks, completed tasks.
 - Job search (application tracker): companies applied to, status, funnel, days since applying.
-Start with list_tables / describe_table, then run_query. Prefer the marts and staging schemas."""
+For running questions use running_summary (any date range, e.g. a month) or weekly_training;
+for the job-search funnel use application_funnel. For anything else: list_tables /
+describe_table, then run_query (prefer the marts and staging schemas)."""
 
 mcp = MCPServer("pdp-warehouse", instructions=INSTRUCTIONS)
-
-
-# ---------------------------------------------------------------- DB helpers (done)
-
-@contextmanager
-def connect() -> Iterator[duckdb.DuckDBPyConnection]:
-    """Short-lived read-only connection; closed when the `with` block ends."""
-    path = os.getenv("WAREHOUSE_PATH")
-    if not path:
-        raise RuntimeError("WAREHOUSE_PATH is not set (.env)")
-    con = duckdb.connect(path, read_only=True, config={"enable_external_access": False})
-    try:
-        yield con
-    finally:
-        con.close()
-
-
-def fetch(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None,
-          limit: int = MAX_ROWS) -> dict:
-    """Run a query and return {columns, rows, truncated} (rows as lists, JSON-friendly)."""
-    cur = con.execute(sql, params or [])
-    columns = [d[0] for d in cur.description]
-    rows = cur.fetchmany(limit + 1)  # one extra row tells us whether there was more
-    return {
-        "columns": columns,
-        "rows": [[v if isinstance(v, (int, float, str, bool, type(None))) else str(v) for v in r]
-                 for r in rows[:limit]],
-        "truncated": len(rows) > limit,
-    }
-
-
-def check_select(con: duckdb.DuckDBPyConnection, sql: str) -> None:
-    """Raise ValueError unless `sql` is exactly one SELECT (WITH ... SELECT counts)."""
-    statements = con.extract_statements(sql)  # DuckDB's own parser, not a regex
-    if len(statements) != 1:
-        raise ValueError(f"expected exactly 1 statement, got {len(statements)}")
-    if statements[0].type != duckdb.StatementType.SELECT:
-        raise ValueError(f"only SELECT queries are allowed, got {statements[0].type.name}")
 
 
 # ---------------------------------------------------------------- MCP tools
@@ -151,6 +115,54 @@ def run_query(sql: str) -> dict:
         # ToolError = an expected failure: Claude sees the message (e.g. a typo in a column
         # name) and can fix its query. Any other exception shows only "Error executing tool".
         raise ToolError(str(exc)) from exc
+
+
+# ---------------------------------------------------------------- Domain tools (SCRUM-14)
+# Ready-made answers for the common questions. The numbers come from metrics.py, the same
+# definitions the daily summary uses, so Claude does not have to get the SQL right each time.
+
+def _answer(metric, *args):
+    """Run one metric on a fresh read-only connection; expected failures become ToolError."""
+    try:
+        with connect() as con:
+            return metric(con, *args)
+    except (ValueError, duckdb.Error) as exc:
+        raise ToolError(str(exc)) from exc
+
+
+@mcp.tool(annotations=READ_ONLY)
+def running_summary(start_date: date, end_date: date) -> dict:
+    """Matan's running between two dates (inclusive): total runs, km, minutes, longest run,
+    average pace (min/km) and heart rate, plus every run in the range.
+
+    Use this for "how much did I run in November / this month / since <date>". Prefer it over
+    summing weekly_training, whose Monday-start weeks cross month boundaries.
+    """
+    return _answer(metrics.running_summary, start_date, end_date)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def weekly_training(weeks: int = 8) -> list[dict]:
+    """Matan's running volume per ISO week (Monday start) for the last `weeks` weeks, oldest first:
+    runs, km, minutes, longest run, pace (min/km), average heart rate.
+
+    Use it for trends and "how was this week / last week". Weeks with no runs show runs = 0;
+    the current week is partial.
+    """
+    return _answer(metrics.weekly_training, weeks)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def application_funnel(
+    by: Literal["status_group", "status", "track", "source"] = "status_group",
+) -> dict:
+    """Matan's job applications counted per `by` value, split into not_applied / open / offer / closed.
+
+    by: status_group (overview), status (detailed stage), track (DA, DE, ...) or source
+    (LinkedIn, Comeet, ...). `data_as_of` is when the tracker content last changed: the tracker
+    is exported by hand, so if it is old, say so instead of presenting the numbers as current.
+    """
+    return _answer(metrics.application_funnel, by)
 
 
 if __name__ == "__main__":

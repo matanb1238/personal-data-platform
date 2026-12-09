@@ -8,18 +8,56 @@ Built as a portfolio project to practice modern data engineering: ingestion → 
 ```mermaid
 flowchart LR
     G[Garmin Connect API] --> I[Python ingestion]
-    GX[Garmin bulk export<br/>history + fallback] --> I
+    GX[Garmin bulk export<br/>history + fallback] -.planned.-> I
     T[Todoist API] --> I
-    A[Application tracker<br/>markdown] --> I
-    I --> R[(Raw layer<br/>JSON files, partitioned by date)]
-    R --> D[(DuckDB raw tables)]
-    D --> S[dbt staging]
-    S --> M[dbt marts<br/>fct_workouts · fct_tasks<br/>fct_applications · dim_date]
-    M --> B[Dashboard]
-    M --> P[MCP server<br/>read-only SQL for Claude]
-    O[Scheduler<br/>Task Scheduler → Airflow] -.schedules.-> I
-    O -.schedules.-> S
+    A[Application tracker<br/>markdown export] --> I
+    I --> R[(Raw layer<br/>JSON, dt= partitions)]
+    R --> D[(DuckDB raw.*)]
+    D --> S[dbt staging.*<br/>views]
+    S --> M[dbt marts.*<br/>fct_weekly_training<br/>fct_applications]
+    M --> MX[metrics.py<br/>one definition per metric]
+    MX --> P[MCP server<br/>domain tools + read-only SQL]
+    MX --> SUM[daily-summary.md<br/>counts only]
+    P --> C[Claude Desktop / Code]
+    SUM --> C
+    M -.M5.-> B[Dashboard]
+    O[Scheduler<br/>Task Scheduler → Airflow] -.runs pipeline.daily.-> I
 ```
+
+### How a day flows
+`pipeline.daily` is the single entrypoint the scheduler calls (07:30, plus a catch-up 5 minutes after logon).
+It runs six steps; a failing step is logged and the rest still run, and the exit code is 1 if any failed.
+
+| # | Step | What it does | Output |
+|---|---|---|---|
+| 1 | `garmin` | Activities, daily stats and sleep for the last N days | `data/raw/garmin/<entity>/dt=…json` |
+| 2 | `todoist` | Projects + tasks (snapshot of today), completed tasks (events by completion date) | `data/raw/todoist/…` |
+| 3 | `tracker` | Parses the markdown application tracker into rows (snapshot of today) | `data/raw/tracker/applications/…` |
+| 4 | `load_raw` | Rebuilds one DuckDB table per raw folder (full refresh + lineage: `dt`, `_source_file`, `_loaded_at`) | `raw.<source>_<entity>` |
+| 5 | `dbt` | `dbt build`: staging views, mart tables, 16 tests; a failed test stops downstream models | `staging.*`, `marts.*` |
+| 6 | `summary` | Writes this week's numbers from `metrics.py` | `daily-summary.md` (outside the repo) |
+
+### Layers
+- **Raw (files, then `raw.*`)** – API responses as they came, never edited. Snapshots (state on a day) and events
+  (things that happened on a day) are both partitioned by `dt`, so any model can be rebuilt from scratch.
+- **Staging (`staging.*`, dbt views)** – one model per source entity: renamed, typed, units in column names
+  (`distance_km`, `duration_s`), unknown values as `NULL`.
+- **Marts (`marts.*`, dbt tables)** – the answers: weekly running volume (empty weeks filled), one row per
+  application with its latest status and status group.
+- **Metrics (`mcp_server/metrics.py`)** – the only place a number such as "km this month" or "open
+  applications" is defined. The MCP tools and the daily summary both call it, so they can't disagree.
+
+### Consumers
+- **MCP server** (`mcp_server/server.py`, stdio) – domain tools (`running_summary`, `weekly_training`,
+  `application_funnel`) for the common questions, plus `list_tables`, `describe_table` and a guarded
+  `run_query` for anything else. Server instructions tell Claude when to use it without being asked.
+- **Daily summary** – a small markdown file with counts and data freshness that any chat or agent can read,
+  even when the laptop and the MCP server are off.
+
+### Concurrency
+DuckDB allows one writer per file. Every reader opens a short-lived read-only connection and closes it, and
+dbt runs in its own process because dbt-duckdb keeps its connection open until the process exits — otherwise
+the pipeline would lock the warehouse for the summary step and for Claude.
 
 ## Stack
 | Layer | Tool | Status |
@@ -41,13 +79,16 @@ flowchart LR
 - **LLM access with least privilege.** The MCP server opens a short-lived read-only DuckDB connection per call
   (never holding the lock the daily writer needs), turns off file/URL access, accepts one parsed `SELECT` only
   and caps rows. Safety lives in the engine and the code, not in the prompt.
+- **One definition per metric.** Numbers are defined once in `metrics.py` and reused by every consumer
+  (a minimal semantic layer), instead of each consumer writing its own SQL.
 - **Idempotent loads.** Re-running a day overwrites that day's partition; no duplicates.
 
 ## Repo layout
 ```
 ingestion/      Python extractors, one module per source, + load_raw (raw JSON → DuckDB)
-pipeline/       daily entrypoint the scheduler calls
-mcp_server/     read-only MCP server so Claude can query the warehouse
+pipeline/       daily entrypoint the scheduler calls, dbt runner, daily summary
+mcp_server/     read-only MCP server (server.py), metric definitions (metrics.py), DB access (db.py)
+scripts/        Task Scheduler wrapper (run_daily.cmd)
 data/raw/       landed raw JSON (gitignored)
 dbt/            dbt project: staging (stg_*) and marts (fct_weekly_training, fct_applications) + tests
 docs/           notes and diagrams
@@ -59,13 +100,12 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt
 cp .env.example .env                                  # Garmin login, Todoist token, tracker export + warehouse paths
 python -m ingestion.garmin --days 30                  # first run: interactive login (MFA if enabled)
-python -m pipeline.daily                              # every day: last 3 days from all sources → DuckDB → dbt
+python -m pipeline.daily                              # every day: last 3 days from all sources → DuckDB → dbt → summary
 python -m pipeline.transform build                    # dbt only: models + tests
+python -m pipeline.summary                            # daily summary only
 claude mcp add pdp-warehouse -- <repo>/.venv/Scripts/python.exe <repo>/mcp_server/server.py
 ```
-`pipeline.daily` runs each extractor (`ingestion.garmin`, `ingestion.todoist`, `ingestion.tracker`), then
-`ingestion.load_raw`, which rebuilds one `raw.<source>_<entity>` table per raw folder, then `dbt build`
-(`staging.*` views, `marts.*` tables, tests). Each step can also run on its own.
+Each step of `pipeline.daily` can also run on its own (see *How a day flows*).
 
 ## Milestones
 - [x] **M0** Repo, README, architecture; Garmin access; raw JSON landed

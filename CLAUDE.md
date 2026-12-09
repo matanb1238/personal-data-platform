@@ -26,6 +26,10 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   list needs `setuptools<81` in the venv (for `pkg_resources`). Not a project dependency.
 
 ## Architecture & conventions
+- `mcp_server/metrics.py` — the one definition of each metric (used by MCP tools + daily summary);
+  `mcp_server/db.py` — short-lived read-only connections.
+- `pipeline/summary.py` — last step of `pipeline.daily`: counts-only `daily-summary.md` at `DAILY_SUMMARY_PATH`
+  (outside the repo). dbt runs as a child process (dbt-duckdb holds its connection until process exit).
 - `mcp_server/server.py` — read-only MCP server over the warehouse; run by file path (no cwd needed):
   `.venv\Scripts\python.exe <repo>\mcp_server\server.py`. Never print() there (stdout = protocol).
 - `ingestion/<source>.py` — one extractor per source, run as `python -m ingestion.<source> --days N`.
@@ -62,7 +66,8 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - Done 12-08: SCRUM-12 — `mcp_server/server.py` (mcp 2.x `MCPServer`, stdio): list_tables, describe_table,
   run_query (read-only, external access off, one SELECT, 200-row cap). Accepted: Claude Desktop answered 54.1 km / 8 runs.
 - 12-09: 07:30 run missed (Windows Update restart → logged off); caught up manually, added logon trigger.
-- Current: SCRUM-14 — `mcp_server/metrics.py` done; next Matan wraps 3 domain tools, then daily summary + README.
+- SCRUM-14 built 12-09: domain tools (running_summary, weekly_training, application_funnel), daily summary
+  step, README architecture. Current: acceptance — restart Claude Desktop, ask "how was my week?" unprompted.
 - Open: SCRUM-11 tracker-export refresh decision. Blockers: tracker export stale since 11-03 (re-export on request); Garmin bulk export not requested yet.
 
 ## End of session (always)

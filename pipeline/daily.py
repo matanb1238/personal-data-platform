@@ -1,4 +1,5 @@
-"""Daily run: ingest the last few days from every source, rebuild the DuckDB raw tables, then dbt build.
+"""Daily run: ingest the last few days from every source, rebuild the DuckDB raw tables, dbt build,
+then write the daily summary file.
 
 Usage:
     python -m pipeline.daily            # last 3 days (default)
@@ -17,12 +18,13 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import subprocess
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from ingestion import garmin, load_raw, todoist, tracker
-from pipeline import transform
+from pipeline import summary
 
 log = logging.getLogger("pipeline.daily")
 
@@ -34,7 +36,7 @@ def setup_logging() -> Path:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
         handlers=[logging.StreamHandler(), logging.FileHandler(log_file, encoding="utf-8")],
-        force=True,  # importing dbt already adds root handlers, which would make basicConfig a silent no-op
+        force=True,  # replace any handlers a library added at import time, so basicConfig always applies
     )
     return log_file
 
@@ -68,9 +70,24 @@ def run_load(start: date, end: date) -> None:
         raise RuntimeError("some raw tables failed to load (see warnings above)")
 
 
+def run_module(module: str, *args: str) -> None:
+    """Run `python -m <module>` in a child process, log its output, raise if it fails."""
+    out = subprocess.run([sys.executable, "-m", module, *args], capture_output=True,
+                         text=True, encoding="utf-8", errors="replace")
+    for line in (out.stdout + out.stderr).strip().splitlines():
+        log.info("%s | %s", module, line)
+    if out.returncode != 0:
+        raise RuntimeError(f"{module} exited with {out.returncode} (see its output above)")
+
+
 def run_dbt(start: date, end: date) -> None:
-    if not transform.run_dbt(["build"]):
-        raise RuntimeError("dbt build failed (a model or test failed; see dbt output above)")
+    # Own process: dbt-duckdb keeps its read-write connection open until the process exits,
+    # which would lock the warehouse for every later step (summary) and reader (MCP server).
+    run_module("pipeline.transform", "build", "--no-use-colors")
+
+
+def run_summary(start: date, end: date) -> None:
+    summary.write(end)
 
 
 STEPS = [
@@ -79,6 +96,7 @@ STEPS = [
     ("tracker", run_tracker),
     ("load_raw", run_load),
     ("dbt", run_dbt),
+    ("summary", run_summary),
 ]
 
 
