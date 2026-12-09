@@ -38,9 +38,10 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   the tables hold private data (decided 2026-12-08).
 - Daily entrypoint: `python -m pipeline.daily` (ingest last days + load). Windows Task Scheduler runs it
   until Airflow (M4) takes over the same entrypoint (decided 2026-12-08).
-  Task "PDP daily pipeline": daily 07:30, runs `scripts/run_daily.cmd` (window shows the run and stays open
-  until a key, auto-closes after 11 h; passes the exit code on), start-in = repo root, runs after a missed
-  start and on battery, 12-h limit, only while Matan is logged on. Check: `Get-ScheduledTaskInfo
+  Task "PDP daily pipeline": daily 07:30 + 5 min after logon (catch-up), runs `scripts/run_daily.cmd`
+  (skips if `data/.last_success` = today; window shows the run and stays open until a key, auto-closes
+  after 11 h; passes the exit code on), start-in = repo root, runs on battery, 12-h limit, only while
+  Matan is logged on (a Windows Update restart logs him off — hence the logon trigger, added 12-09). Check: `Get-ScheduledTaskInfo
   -TaskName "PDP daily pipeline"` (LastTaskResult 0 = ok) and the tail of `<warehouse dir>/logs/daily.log`.
 - Tasks are tracked in Jira (matanb.atlassian.net, project SCRUM): epic A = SCRUM-5, epic B = SCRUM-6.
 
@@ -56,13 +57,13 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   the repo is public; the export is never committed). Columns: id, company, role, track, source,
   applied_date, status, last_update, notes. Empty date = unknown. Landed as a daily snapshot. (M1)
 
-## Status (2026-12-08)
+## Status (2026-12-09)
 - Done: M0; 3 extractors; SCRUM-10 load_raw + `pipeline.daily`; SCRUM-13 dbt (4 models, 16/16 tests). Garmin raw 09-30→12-08.
 - Done 12-08: SCRUM-12 — `mcp_server/server.py` (mcp 2.x `MCPServer`, stdio): list_tables, describe_table,
   run_query (read-only, external access off, one SELECT, 200-row cap). Accepted: Claude Desktop answered 54.1 km / 8 runs.
-- Current: SCRUM-11 — confirm the first unattended run (12-09); decide how the tracker export gets refreshed.
-- Next: SCRUM-14 domain tools (weekly_training, application_funnel) + daily summary file.
-- Blockers: tracker export stale since 11-03 (re-export on request); Garmin bulk export not requested yet.
+- 12-09: 07:30 run missed (Windows Update restart → logged off); caught up manually, added logon trigger.
+- Current: SCRUM-14 — `mcp_server/metrics.py` done; next Matan wraps 3 domain tools, then daily summary + README.
+- Open: SCRUM-11 tracker-export refresh decision. Blockers: tracker export stale since 11-03 (re-export on request); Garmin bulk export not requested yet.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
