@@ -9,6 +9,7 @@ Every number comes from mcp_server.metrics, the same definitions the MCP tools u
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 from datetime import date, datetime, timedelta
@@ -41,6 +42,8 @@ def build(today: date) -> str:
         applied_this_week = metrics.applications_submitted(con, week_start, today)
         applied_last_week = metrics.applications_submitted(con, last_week_start, week_start - timedelta(days=1))
         freshness = metrics.source_freshness(con)
+        build_week = metrics.build_hours(con, week_start, today)
+        build_last_week = metrics.build_hours(con, last_week_start, week_start - timedelta(days=1))
 
     groups = {row["status_group"]: row["total"] for row in funnel["rows"]}
 
@@ -65,11 +68,25 @@ def build(today: date) -> str:
         f"- Latest status change in the tracker: {funnel['data_as_of']}",
         _export_line(),
         "",
+        "## Building (this repo; estimated from commit times)",
+        f"- This week: ~{build_week['est_hours']} h in {build_week['sessions']} sessions "
+        f"(last week: ~{build_last_week['est_hours']} h)",
+        "",
         "## Data freshness (latest dt per raw table: snapshots = day landed, events = day of latest event)",
         *[f"- {f['table']}: {f['last_dt']}" for f in freshness],
         "",
     ]
-    return "\n".join(lines)
+    counters = {  # read by the status panel (Claude mod); same numbers as the markdown above
+        "generated_at": datetime.now().isoformat(timespec="minutes"),
+        "week_start": str(week_start),
+        "applications": {"this_week": applied_this_week, "last_week": applied_last_week,
+                         "open": groups.get("open", 0), "tracker_stale": tracker.export_is_stale()},
+        "runs": {"this_week": this_week["runs"], "km": this_week["distance_km"],
+                 "last_week": last_week["runs"], "last_week_km": last_week["distance_km"]},
+        "build": {"hours": build_week["est_hours"], "sessions": build_week["sessions"],
+                  "last_week_hours": build_last_week["est_hours"]},
+    }
+    return "\n".join(lines), counters
 
 
 def _export_line() -> str:
@@ -83,8 +100,10 @@ def _export_line() -> str:
 def write(today: date | None = None) -> Path:
     path = get_summary_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(build(today or date.today()), encoding="utf-8")
-    log.info("Wrote daily summary -> %s", path)
+    markdown, counters = build(today or date.today())
+    path.write_text(markdown, encoding="utf-8")
+    path.with_suffix(".json").write_text(json.dumps(counters, indent=2), encoding="utf-8")
+    log.info("Wrote daily summary -> %s (+ .json counters)", path)
     return path
 
 

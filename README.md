@@ -11,6 +11,7 @@ flowchart LR
     GX[Garmin bulk export<br/>history + fallback] -.planned.-> I
     T[Todoist API] --> I
     A[Application tracker<br/>markdown export] --> I
+    GIT[This repo's git log] --> I
     I --> R[(Raw layer<br/>JSON, dt= partitions)]
     R --> D[(DuckDB raw.*)]
     D --> S[dbt staging.*<br/>views]
@@ -20,22 +21,24 @@ flowchart LR
     MX --> SUM[daily-summary.md<br/>counts only]
     P --> C[Claude Desktop / Code]
     SUM --> C
+    SUM --> PAN[Status panel<br/>Claude mod]
     M -.M5.-> B[Dashboard]
     O[Scheduler<br/>Task Scheduler → Airflow] -.runs pipeline.daily.-> I
 ```
 
 ### How a day flows
 `pipeline.daily` is the single entrypoint the scheduler calls (07:30, plus a catch-up 5 minutes after logon).
-It runs six steps; a failing step is logged and the rest still run, and the exit code is 1 if any failed.
+It runs seven steps; a failing step is logged and the rest still run, and the exit code is 1 if any failed.
 
 | # | Step | What it does | Output |
 |---|---|---|---|
 | 1 | `garmin` | Activities, daily stats and sleep for the last N days | `data/raw/garmin/<entity>/dt=…json` |
 | 2 | `todoist` | Projects + tasks (snapshot of today), completed tasks (events by completion date) | `data/raw/todoist/…` |
 | 3 | `tracker` | Parses the markdown application tracker into rows (snapshot of today) | `data/raw/tracker/applications/…` |
+| 3b | `git` | This repo's commits (hash + timestamps) by local author date | `data/raw/git/commits/…` |
 | 4 | `load_raw` | Rebuilds one DuckDB table per raw folder (full refresh + lineage: `dt`, `_source_file`, `_loaded_at`) | `raw.<source>_<entity>` |
-| 5 | `dbt` | `dbt build`: staging views, mart tables, 16 tests; a failed test stops downstream models | `staging.*`, `marts.*` |
-| 6 | `summary` | Writes this week's numbers from `metrics.py` | `daily-summary.md` (outside the repo) |
+| 5 | `dbt` | `dbt build`: staging views, mart tables, 23 tests; a failed test stops downstream models | `staging.*`, `marts.*` |
+| 6 | `summary` | Writes this week's numbers from `metrics.py` | `daily-summary.md` + `.json` counters (outside the repo) |
 
 ### Layers
 - **Raw (files, then `raw.*`)** – API responses as they came, never edited. Snapshots (state on a day) and events
@@ -51,6 +54,8 @@ It runs six steps; a failing step is logged and the rest still run, and the exit
 - **MCP server** (`mcp_server/server.py`, stdio) – domain tools (`running_summary`, `weekly_training`,
   `application_funnel`) for the common questions, plus `list_tables`, `describe_table` and a guarded
   `run_query` for anything else. Server instructions tell Claude when to use it without being asked.
+- **Status panel** – a Claude mod (pane beside the chat) that reads the `.json` counters: applications,
+  runs and estimated build hours this week vs last week.
 - **Daily summary** – a small markdown file with counts and data freshness that any chat or agent can read,
   even when the laptop and the MCP server are off.
 
@@ -81,6 +86,8 @@ the pipeline would lock the warehouse for the summary step and for Claude.
   and caps rows. Safety lives in the engine and the code, not in the prompt.
 - **One definition per metric.** Numbers are defined once in `metrics.py` and reused by every consumer
   (a minimal semantic layer), instead of each consumer writing its own SQL.
+- **Estimate, labelled as one.** Build hours come from commit times (commits < 2 h apart = one session,
+  +1 h lead): a sessionization in `fct_build_sessions`, shown with `~` everywhere it appears.
 - **Idempotent loads.** Re-running a day overwrites that day's partition; no duplicates.
 
 ## Repo layout

@@ -23,7 +23,7 @@ import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from ingestion import garmin, load_raw, todoist, tracker
+from ingestion import garmin, git_activity, load_raw, todoist, tracker
 from pipeline import summary
 
 log = logging.getLogger("pipeline.daily")
@@ -51,6 +51,11 @@ def run_todoist(start: date, end: date) -> None:
     session = todoist.get_session()
     todoist.extract_snapshots(session, date.today())
     todoist.extract_completed(session, start, end)
+
+
+
+def run_git(start: date, end: date) -> None:
+    git_activity.extract(start, end)
 
 
 def run_tracker(start: date, end: date) -> None:
@@ -92,6 +97,7 @@ STEPS = [
     ("garmin", run_garmin),
     ("todoist", run_todoist),
     ("tracker", run_tracker),
+    ("git", run_git),
     ("load_raw", run_load),
     ("dbt", run_dbt),
     ("summary", run_summary),

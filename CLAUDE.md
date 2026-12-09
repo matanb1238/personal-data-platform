@@ -32,6 +32,7 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   (outside the repo). dbt runs as a child process (dbt-duckdb holds its connection until process exit).
 - `mcp_server/server.py` — read-only MCP server over the warehouse; run by file path (no cwd needed):
   `.venv\Scripts\python.exe <repo>\mcp_server\server.py`. Never print() there (stdout = protocol).
+- `ingestion/git_activity.py` — this repo's commits (hash + times) → build-hours estimate.
 - `ingestion/<source>.py` — one extractor per source, run as `python -m ingestion.<source> --days N`.
 - Raw layer is immutable: `data/raw/<source>/<entity>/dt=YYYY-MM-DD.json` (Hive-style partitions).
 - Loads are idempotent: re-running a day overwrites that day's file.
@@ -70,8 +71,10 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - 12-09: 07:30 run missed (Windows Update restart → logged off); caught up manually, added logon trigger.
 - Done 12-09: SCRUM-14 — domain tools (running_summary, weekly_training, application_funnel), daily summary step,
   README architecture. Accepted: Desktop answered "how was my week?" unprompted. Epic B (SCRUM-6) closed; M3 done.
-- 12-09: SCRUM-11 — tracker v2 export (106 rows) parsed in staging, 16/16 tests. Export task exists (11:51; suggest after
-  17:47 scan). Stale = export >36 h (log + summary). Close after one clean morning run, then close SCRUM-11 → SCRUM-15 status panel → M4 Airflow.
+- 12-09: SCRUM-11 — tracker v2 export parsed in staging; stale = export >36 h. Export task at 11:51 (suggest after
+  17:47 scan). Close after one clean morning run.
+- 12-09: SCRUM-15 — git commits = 4th source → fct_build_sessions; summary writes .json counters; `pdp-status` mod
+  (dev-mods folder, 2/2 tests). Dropped: workouts, warm messages (no source). Next: see panel live → close; M4 Airflow.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:

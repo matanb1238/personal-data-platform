@@ -14,3 +14,5 @@ sources:
       - name: todoist_completed_tasks
       - name: tracker_applications
         description: Daily snapshots of the application-tracker export; every value is a raw string.
+      - name: git_commits
+        description: This repo's commits, landed under their local author date (dt); hash + timestamps only.

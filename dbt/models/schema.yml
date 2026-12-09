@@ -41,3 +41,17 @@ models:
           - accepted_values:
               arguments:
                 values: [not_applied, open, offer, closed]
+
+  - name: stg_git__commits
+    description: One row per commit on this repo (local author time).
+    columns:
+      - name: commit_sha
+        data_tests: [unique, not_null]
+
+  - name: fct_build_sessions
+    description: Estimated working sessions from commit times (2-hour gap rule, +1 h lead). An estimate.
+    columns:
+      - name: session_id
+        data_tests: [unique, not_null]
+      - name: est_hours
+        data_tests: [not_null]

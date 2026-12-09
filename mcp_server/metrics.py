@@ -112,3 +112,20 @@ def source_freshness(con: duckdb.DuckDBPyConnection) -> list[dict]:
         {"table": f"raw.{name}", "last_dt": fetch(con, f"SELECT max(dt) FROM raw.{name}")["rows"][0][0]}
         for (name,) in tables
     ]
+
+
+def build_hours(con: duckdb.DuckDBPyConnection, start_date: date, end_date: date) -> dict:
+    """Estimated hours working on this repo in [start_date, end_date], from commit times.
+
+    Sessions come from marts.fct_build_sessions (commits < 2 h apart = one session, +1 h lead).
+    An estimate: work that ends without a commit is not counted.
+    """
+    if start_date > end_date:
+        raise ValueError("start_date must be on or before end_date")
+    row = fetch(con, """
+        SELECT count(*) AS sessions, coalesce(sum(est_hours), 0) AS est_hours, coalesce(sum(commits), 0) AS commits
+        FROM marts.fct_build_sessions
+        WHERE session_date BETWEEN ? AND ?
+    """, [start_date, end_date])["rows"][0]
+    return {"start_date": str(start_date), "end_date": str(end_date),
+            "sessions": row[0], "est_hours": float(row[1]), "commits": row[2]}
