@@ -74,7 +74,7 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - 12-09: SCRUM-11 — tracker v2 export parsed in staging; stale = export >36 h. Export task at 11:51 (suggest after
   17:47 scan). Close after one clean morning run.
 - 12-09: SCRUM-15 — git commits = 4th source → fct_build_sessions; summary writes .json counters; `pdp-status` mod
-  (dev-mods folder, 2/2 tests). Dropped: workouts, warm messages (no source). Next: see panel live → close; M4 Airflow.
+  (dev-mods folder, 2/2 tests). Accepted + Done. Dropped: workouts, warm messages (no source). Next: M4 Airflow.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
