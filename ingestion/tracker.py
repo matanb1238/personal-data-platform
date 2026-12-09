@@ -19,7 +19,7 @@ import json
 import logging
 import os
 import re
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -45,6 +45,21 @@ def read_export() -> str:
     content = file_path.read_text(encoding="utf-8")
     return content
 
+
+
+# The export task runs once a day; a file older than this means at least one export was missed.
+STALE_AFTER_HOURS = 36
+
+
+def export_written_at() -> datetime | None:
+    """When the export file was last written (its mtime), or None if the path is unset/missing."""
+    path = Path(os.getenv("TRACKER_EXPORT_PATH", ""))
+    return datetime.fromtimestamp(path.stat().st_mtime) if path.is_file() else None
+
+
+def export_is_stale(now: datetime | None = None) -> bool:
+    written = export_written_at()
+    return written is None or ((now or datetime.now()) - written).total_seconds() > STALE_AFTER_HOURS * 3600
 
 
 def land(entity: str, day: date, payload) -> Path:

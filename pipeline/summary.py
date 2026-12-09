@@ -14,6 +14,7 @@ import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from ingestion import tracker
 from mcp_server import metrics
 from mcp_server.db import connect
 
@@ -61,8 +62,8 @@ def build(today: date) -> str:
         f"- Applications submitted this week: {applied_this_week} (last week: {applied_last_week})",
         f"- Open: {groups.get('open', 0)} · Offers: {groups.get('offer', 0)} · "
         f"Closed: {groups.get('closed', 0)} · Not yet applied: {groups.get('not_applied', 0)}",
-        f"- Tracker data as of: {funnel['data_as_of']}"
-        + (" — WARNING: stale, re-export the tracker" if _days_old(funnel["data_as_of"], today) > 7 else ""),
+        f"- Latest status change in the tracker: {funnel['data_as_of']}",
+        _export_line(),
         "",
         "## Data freshness (latest dt per raw table: snapshots = day landed, events = day of latest event)",
         *[f"- {f['table']}: {f['last_dt']}" for f in freshness],
@@ -71,8 +72,12 @@ def build(today: date) -> str:
     return "\n".join(lines)
 
 
-def _days_old(iso_day: str | None, today: date) -> int:
-    return (today - date.fromisoformat(iso_day)).days if iso_day else 10**6
+def _export_line() -> str:
+    written = tracker.export_written_at()
+    line = f"- Tracker export written: {written:%Y-%m-%d %H:%M}" if written else "- Tracker export: file not found"
+    if tracker.export_is_stale():
+        line += f" — WARNING: older than {tracker.STALE_AFTER_HOURS} h, job-search numbers may be out of date"
+    return line
 
 
 def write(today: date | None = None) -> Path:
