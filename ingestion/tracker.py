@@ -6,13 +6,19 @@ Usage:
 The export is a markdown table that lives outside the repo (path in TRACKER_EXPORT_PATH;
 the repo is public, so the file is never committed). It only holds current state, so each
 run lands a snapshot under today's dt; history builds up one file per day and cannot be
-backfilled. Values are kept as strings exactly as in the file; cleaning happens in staging.
+backfilled. Values are kept as strings exactly as in the file (header names are normalized to snake_case);
+cleaning and parsing happen in staging.
+
+Export versions: until 2026-12-08 the columns were id, company, role, track, source, applied_date,
+status, last_update, notes. From 2026-12-09 (export contract): # (-> id), company, role, track,
+channel, applied, stage, next_action, where stage is '**<status> YYYY-MM-DD** free text'.
 """
 from __future__ import annotations
 
 import json
 import logging
 import os
+import re
 from datetime import date
 from pathlib import Path
 
@@ -53,13 +59,23 @@ def split_row(line: str) -> list[str]:
     return [cell.strip() for cell in line.strip().split("|")[1:-1]]
 
 
+HEADER_ALIASES = {"#": "id"}
+
+
+def normalize_header(name: str) -> str:
+    """'Next action' -> 'next_action', '#' -> 'id'. DuckDB names are case-insensitive, so
+    'Company' and 'company' from two export versions would collide when raw days are unioned."""
+    name = HEADER_ALIASES.get(name.strip(), name)
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+
 def parse_table(text: str) -> list[dict]:
     """Turn the markdown table into one dict per row (header → cell). No I/O, no cleaning.
 
     Assumes no cell contains a literal '|' (it would shift the columns).
     """
     table_lines = [line for line in text.splitlines() if line.startswith("|")]
-    headers = split_row(table_lines[0])
+    headers = [normalize_header(h) for h in split_row(table_lines[0])]
     rows = []
     for line in table_lines[2:]:  # [1] is the |---|---| separator
         # strict=True: a row with a missing/extra cell raises instead of silently dropping data

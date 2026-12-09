@@ -56,9 +56,9 @@ def run_todoist(start: date, end: date) -> None:
 def run_tracker(start: date, end: date) -> None:
     export = Path(os.getenv("TRACKER_EXPORT_PATH", ""))
     if export.is_file():
-        age = (datetime.now() - datetime.fromtimestamp(export.stat().st_mtime)).days
-        if age >= 1:
-            log.warning("tracker export is %d days old; today's snapshot repeats that state", age)
+        written = datetime.fromtimestamp(export.stat().st_mtime).date()
+        if written < date.today():  # the export task should have rewritten it this morning (~07:10)
+            log.warning("tracker export last written %s, not today; today's snapshot repeats that state", written)
     rows = tracker.parse_table(tracker.read_export())
     tracker.land("applications", date.today(), rows)
     log.info("Landed %d applications (snapshot %s)", len(rows), date.today())

@@ -57,9 +57,11 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - **Todoist**: API v1 (`https://api.todoist.com/api/v1`), token in `TODOIST_TOKEN`.
   Cursor pagination (`next_cursor`). Entities: projects + tasks (snapshots, dt = extraction day),
   completed_tasks (events, dt = completion date in UTC; endpoint returns `items`, max 3-month range).
-- **Application tracker**: external markdown export, path in `TRACKER_EXPORT_PATH` (outside the repo —
-  the repo is public; the export is never committed). Columns: id, company, role, track, source,
-  applied_date, status, last_update, notes. Empty date = unknown. Landed as a daily snapshot. (M1)
+- **Application tracker**: source of truth is the claude.ai project "Matan's Company"
+  (`claude/application-tracker.md`, updated by a Gmail-scanner task + chats). A scheduled Claude task (~07:10,
+  PC on) exports it to `TRACKER_EXPORT_PATH` (outside the repo) per `claude/tracker-export-contract.md`:
+  `# | Company | Role | Track | Channel | Applied | Stage | Next action`, Stage = `**<status> YYYY-MM-DD** text`.
+  Headers normalized to snake_case at landing; staging parses Stage and unions the v1 format (to 12-08).
 
 ## Status (2026-12-09)
 - Done: M0; 3 extractors; SCRUM-10 load_raw + `pipeline.daily`; SCRUM-13 dbt (4 models, 16/16 tests). Garmin raw 09-30→12-08.
@@ -68,7 +70,8 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - 12-09: 07:30 run missed (Windows Update restart → logged off); caught up manually, added logon trigger.
 - Done 12-09: SCRUM-14 — domain tools (running_summary, weekly_training, application_funnel), daily summary step,
   README architecture. Accepted: Desktop answered "how was my week?" unprompted. Epic B (SCRUM-6) closed; M3 done.
-- Current: SCRUM-11 tracker-export refresh decision, then SCRUM-15 status panel; M4 Airflow next. Blockers: tracker export stale since 11-03 (re-export on request); Garmin bulk export not requested yet.
+- 12-09: SCRUM-11 — tracker v2 export (106 rows) parsed in staging, 16/16 tests. Waiting: 07:10 export task
+  + one clean morning run (no stale warning), then close SCRUM-11 → SCRUM-15 status panel → M4 Airflow.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:

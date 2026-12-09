@@ -23,7 +23,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [target, applied, screening, assessment, interview, offer, rejected, closed, inbound, failed]
+                values: [target, applied, screen, screening, assessment, interview, offer, rejected, closed, withdrawn, inbound, failed]
 
   - name: fct_weekly_training
     description: Running volume per ISO week (Monday start); weeks without runs have runs = 0.
