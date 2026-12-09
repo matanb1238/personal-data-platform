@@ -66,9 +66,9 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - Done 12-08: SCRUM-12 — `mcp_server/server.py` (mcp 2.x `MCPServer`, stdio): list_tables, describe_table,
   run_query (read-only, external access off, one SELECT, 200-row cap). Accepted: Claude Desktop answered 54.1 km / 8 runs.
 - 12-09: 07:30 run missed (Windows Update restart → logged off); caught up manually, added logon trigger.
-- SCRUM-14 built 12-09: domain tools (running_summary, weekly_training, application_funnel), daily summary
-  step, README architecture. Current: acceptance — restart Claude Desktop, ask "how was my week?" unprompted.
-- Open: SCRUM-11 tracker-export refresh decision. Blockers: tracker export stale since 11-03 (re-export on request); Garmin bulk export not requested yet.
+- Done 12-09: SCRUM-14 — domain tools (running_summary, weekly_training, application_funnel), daily summary step,
+  README architecture. Accepted: Desktop answered "how was my week?" unprompted. Epic B (SCRUM-6) closed; M3 done.
+- Current: SCRUM-11 tracker-export refresh decision, then SCRUM-15 status panel; M4 Airflow next. Blockers: tracker export stale since 11-03 (re-export on request); Garmin bulk export not requested yet.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
