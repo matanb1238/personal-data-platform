@@ -109,7 +109,11 @@ def main() -> None:
     end = a.end or date.today()
     start = a.start or end - timedelta(days=a.days - 1)
     session = get_session()
-    extract_snapshots(session, date.today())
+    if end == date.today():
+        extract_snapshots(session, end)
+    else:
+        # Projects/tasks are the state now; they can't be captured for a past day (see tracker.main).
+        log.warning("Snapshots (projects, tasks): skipping for %s, not today", end)
     try:
         extract_completed(session, start, end)
     except Exception as exc:

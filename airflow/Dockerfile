@@ -11,3 +11,7 @@ USER airflow
 
 RUN python -m venv /opt/pdp-venv \
  && /opt/pdp-venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
+
+# The repo is bind-mounted from Windows and shows up owned by another user, so git
+# refuses it ("dubious ownership"). Trust this one path, for the airflow user.
+RUN git config --global --add safe.directory /opt/pdp

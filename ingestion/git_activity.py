@@ -28,11 +28,15 @@ RAW_DIR = PROJECT_ROOT / os.getenv("RAW_DIR", "data/raw") / "git"
 
 def read_commits(start: date, end: date) -> list[dict]:
     """Commits on HEAD authored in [start, end] (local dates), oldest first."""
-    out = subprocess.run(
-        ["git", "log", "--reverse", f"--since={start.isoformat()} 00:00",
-         f"--until={end.isoformat()} 23:59:59", "--format=%H|%aI|%cI"],
-        cwd=PROJECT_ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
-    ).stdout
+    try:
+        out = subprocess.run(
+            ["git", "log", "--reverse", f"--since={start.isoformat()} 00:00",
+             f"--until={end.isoformat()} 23:59:59", "--format=%H|%aI|%cI"],
+            cwd=PROJECT_ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
+        ).stdout
+    except subprocess.CalledProcessError as exc:
+        log.error("git log failed: %s", exc.stderr.strip())  # the real reason; stderr is captured
+        raise
     commits = []
     for line in out.splitlines():
         sha, authored_at, committed_at = line.split("|")
@@ -63,8 +67,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     p = argparse.ArgumentParser()
     p.add_argument("--days", type=int, default=7)
+    p.add_argument("--end", type=date.fromisoformat, help="last day (default: today); the orchestrator passes its logical date")
     a = p.parse_args()
-    end = date.today()
+    end = a.end or date.today()
     extract(end - timedelta(days=a.days - 1), end)
 
 

@@ -9,6 +9,7 @@ Every number comes from mcp_server.metrics, the same definitions the MCP tools u
 """
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import os
@@ -109,4 +110,11 @@ def write(today: date | None = None) -> Path:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    write()
+    p = argparse.ArgumentParser()
+    p.add_argument("--date", type=date.fromisoformat, help="day of the run (default: today)")
+    day = p.parse_args().date or date.today()
+    if day != date.today():
+        # The summary describes "now" and has one file; a backfill must not overwrite it.
+        log.warning("Skipping summary for %s: not today", day)
+    else:
+        write(day)

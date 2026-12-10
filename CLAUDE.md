@@ -36,6 +36,8 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - `ingestion/<source>.py` — one extractor per source, run as `python -m ingestion.<source> --days N`.
 - Raw layer is immutable: `data/raw/<source>/<entity>/dt=YYYY-MM-DD.json` (Hive-style partitions).
 - Loads are idempotent: re-running a day overwrites that day's file.
+- Entrypoints take the run date (`--end` for events, `--date` for snapshots/summary; default today). Snapshots
+  can't be backfilled: a past date logs a warning and skips (never write today's state under an old dt).
 - One failing day/entity must not kill the run (log a warning, continue).
 - Always write files with `encoding="utf-8"` (Hebrew activity names; Windows default is cp1252).
 - `data/raw/` and `*.duckdb` are gitignored.
@@ -76,9 +78,10 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   (window closed, 0xC000013A) → ran manually OK. Close after one clean morning run.
 - M4 Airflow (started 12-10, outside the Build Sprint by choice): step 1 done — Airflow 3.4 in Docker Compose
   (`airflow/`, LocalExecutor, Postgres metadata DB), first DAG `hello_pdp` written by Matan, ran green.
-- M4 step 2 done: custom image + mounts; project code in the container reads the warehouse (read-only test).
-- Next: step 3 — Matan writes DAG `pdp_daily` (task per step, `{{ ds }}`, schedule=None while Task Scheduler
-  owns the writes: never both). Sprint items SCRUM-16..19 still open.
+- M4 steps 2–3 done: image + mounts; DAG `pdp_daily` (task per step, extractors parallel, load_raw/summary
+  all_done + `watcher` one_failed, max_active_runs=1) ran green from Docker. Modules take the run date
+  (`--end`/`--date`); snapshot sources + summary skip past days (backfill = events only).
+- Next: retries, schedule 07:30 Asia/Jerusalem, hand over from Task Scheduler (never both). SCRUM-16..19 open.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:

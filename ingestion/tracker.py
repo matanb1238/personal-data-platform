@@ -15,6 +15,7 @@ channel, applied, stage, next_action, where stage is '**<status> YYYY-MM-DD** fr
 """
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import os
@@ -100,8 +101,16 @@ def parse_table(text: str) -> list[dict]:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    p = argparse.ArgumentParser()
+    p.add_argument("--date", type=date.fromisoformat, help="day of the run (default: today)")
+    day = p.parse_args().date or date.today()
+    if day != date.today():
+        # A snapshot is the export's state now; labelling it with a past day would be wrong
+        # and would overwrite that day's real snapshot. Past snapshots can't be re-extracted.
+        log.warning("Snapshot source: skipping run for %s (not today, can't capture the past)", day)
+        return
     table = parse_table(read_export())
-    out = land("applications", date.today(), table)
+    out = land("applications", day, table)
     log.info("Landed %d applications (snapshot) → %s", len(table), out)
 
 
