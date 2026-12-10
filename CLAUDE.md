@@ -73,15 +73,11 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   Headers normalized to snake_case at landing; staging parses Stage and unions the v1 format (to 12-08).
 
 ## Status (2026-12-10)
-- Done: M0–M3 (3+1 sources → raw → DuckDB → dbt 23 tests → MCP server + daily summary); SCRUM-15 status panel mod.
-- SCRUM-11 open: tracker export task (11:51) did not write on 12-10 (check folder access); 12-10 run interrupted
-  (window closed, 0xC000013A) → ran manually OK. Close after one clean morning run.
-- M4 Airflow (started 12-10, outside the Build Sprint by choice): step 1 done — Airflow 3.4 in Docker Compose
-  (`airflow/`, LocalExecutor, Postgres metadata DB), first DAG `hello_pdp` written by Matan, ran green.
-- M4 steps 2–3 done: image + mounts; DAG `pdp_daily` (task per step, extractors parallel, load_raw/summary
-  all_done + `watcher` one_failed, max_active_runs=1) ran green from Docker. Modules take the run date
-  (`--end`/`--date`); snapshot sources + summary skip past days (backfill = events only).
-- Next: retries, schedule 07:30 Asia/Jerusalem, hand over from Task Scheduler (never both). SCRUM-16..19 open.
+- Done: M0–M3 (sources → raw → DuckDB → dbt 23 tests → MCP server + daily summary); SCRUM-15 status panel mod.
+- SCRUM-11 open: export task (11:51) didn't write on 12-10 (check folder access); close after one clean morning run.
+- M4 Airflow (outside the Build Sprint by choice): Airflow 3.4 in Docker (`airflow/`), image + mounts, DAG `pdp_daily`
+  (written by Matan) ran green end to end; modules take the run date, snapshots + summary skip past days.
+- Next: retries, schedule 07:30 Asia/Jerusalem, then hand over from Task Scheduler (never both). SCRUM-16..19 open.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
