@@ -23,12 +23,26 @@ flowchart LR
     SUM --> C
     SUM --> PAN[Status panel<br/>Claude mod]
     M -.M5.-> B[Dashboard]
-    O[Scheduler<br/>Task Scheduler → Airflow 3.4] -.runs pipeline.daily.-> I
+    O[Airflow 3.4 DAG pdp_daily<br/>takes over from Task Scheduler] -.runs each step.-> I
+    O -.on failure.-> TD[Todoist alert task]
 ```
 
 ### How a day flows
 `pipeline.daily` is the single entrypoint the scheduler calls (07:30, plus a catch-up 5 minutes after logon).
 It runs seven steps; a failing step is logged and the rest still run, and the exit code is 1 if any failed.
+
+In Airflow the same steps are tasks of the DAG `pdp_daily` (`airflow/dags/`), daily at 07:30 Israel time:
+
+```
+garmin, todoist, tracker, git  (parallel)  ->  load_raw  ->  dbt  ->  summary
+                                any task failed  ->  watcher: Todoist alert, run marked failed
+```
+- `load_raw` and `summary` run when their upstream is done, failed or not (`all_done`), so one failing source
+  doesn't block the rest; the `watcher` (`one_failed`) keeps such a run from showing green.
+- Every task gets 2 retries, 5 minutes apart (the watcher none); one run at a time (DuckDB has one writer).
+- Each module takes the run's date. Events (runs, completed tasks, commits) can be backfilled for any day;
+  snapshots (open tasks, the tracker) and the summary skip past days, since today's state must not be filed
+  under an old date.
 
 | # | Step | What it does | Output |
 |---|---|---|---|
@@ -70,16 +84,16 @@ the pipeline would lock the warehouse for the summary step and for Claude.
 | Ingestion | Python 3.12+ (developed on 3.13), `garminconnect` | M0 |
 | Raw storage | JSON files → DuckDB | M0–M1 |
 | Transformation | dbt (dbt-duckdb) | M2 |
-| Scheduling | Windows Task Scheduler (interim, until Airflow takes over) | M1 |
+| Scheduling | Windows Task Scheduler (interim, replaced by Airflow in M4) | M1 |
 | Agent access | MCP server (official Python SDK) | M3 |
 | Status panel | Claude mod (TypeScript) reading the summary counters | M3 |
-| Orchestration | Airflow 3.4 in Docker Compose (LocalExecutor, Postgres metadata DB) | M4, in progress |
+| Orchestration | Airflow 3.4 in Docker Compose (LocalExecutor, Postgres metadata DB), custom image with the project venv | M4 |
 | Dashboard + cloud | TBD | M5 |
 
 ## Design decisions
 - **Local-first.** DuckDB on a laptop until the model is proven; one cloud provider in M5.
 - **Private data stays out of the repo.** The repo is public; the warehouse file and the tracker export live outside it (paths in `.env`).
-- **Schedule first, orchestrate later.** Task Scheduler runs the daily entrypoint now so snapshot days stop getting lost; Airflow (being set up in `airflow/`) takes over once there are dependencies, retries and backfills to manage. Airflow only orchestrates: tasks call the same module entrypoints, in the project's own Python environment, so Airflow's and dbt's libraries never share one.
+- **Schedule first, orchestrate later.** Task Scheduler runs the daily entrypoint now so snapshot days stop getting lost; Airflow (`airflow/`) takes over now that there are dependencies, retries and backfills to manage, with Task Scheduler disabled (not deleted) first as the rollback. Airflow only orchestrates: tasks call the same module entrypoints, in the project's own Python environment, so Airflow's and dbt's libraries never share one.
 - **Raw is immutable.** Every API response lands as-is in `data/raw/<source>/<entity>/dt=YYYY-MM-DD.json`. Transformations never touch raw, so any model can be rebuilt from scratch.
 - **Unstable source, planned fallback.** The Garmin API wrapper is unofficial and has broken before when Garmin changed auth. The official bulk export covers history and acts as a fallback.
 - **LLM access with least privilege.** The MCP server opens a short-lived read-only DuckDB connection per call
@@ -89,6 +103,8 @@ the pipeline would lock the warehouse for the summary step and for Claude.
   (a minimal semantic layer), instead of each consumer writing its own SQL.
 - **Estimate, labelled as one.** Build hours come from commit times (commits < 2 h apart = one session,
   +1 h lead): a sessionization in `fct_build_sessions`, shown with `~` everywhere it appears.
+- **Fail loud, not silent.** Partial runs still load what arrived, but a watcher task marks the run failed and
+  opens a Todoist task, so a green run means every step worked.
 - **Idempotent loads.** Re-running a day overwrites that day's partition; no duplicates.
 
 ## Repo layout
@@ -116,11 +132,13 @@ claude mcp add pdp-warehouse -- <repo>/.venv/Scripts/python.exe <repo>/mcp_serve
 ```
 Each step of `pipeline.daily` can also run on its own (see *How a day flows*).
 
-Airflow (M4, in progress; needs Docker):
+Airflow (needs Docker):
 ```bash
 cd airflow
+cp .env.example .env                  # FERNET_KEY + host folders (warehouse, exports, Garmin tokens)
+docker compose build airflow-scheduler   # image with the project's own venv (build one service: all share it)
 docker compose up airflow-init        # first time: metadata DB + admin user
-docker compose up -d                  # UI at http://localhost:8080
+docker compose up -d                  # UI at http://localhost:8080; unpause pdp_daily to schedule it
 ```
 
 ## Milestones
@@ -128,6 +146,6 @@ docker compose up -d                  # UI at http://localhost:8080
 - [x] **M1** Todoist + application-tracker ingestion; DuckDB raw tables; daily scheduled run
 - [x] **M2** dbt staging/marts + tests
 - [x] **M3** MCP server over the warehouse (read-only SQL + domain tools) + daily summary + status panel
-- [ ] **M4** Orchestration with Airflow (in progress: Airflow runs in Docker; DAG for the pipeline next)
+- [ ] **M4** Orchestration with Airflow (DAG `pdp_daily` runs green from Docker; handover from Task Scheduler next)
 - [ ] **M5** Dashboard + cloud migration
 - [ ] **M6** (optional) Scheduled weekly-review agent

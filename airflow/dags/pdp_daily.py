@@ -1,5 +1,6 @@
-from datetime import datetime
+from datetime import timedelta
 
+import pendulum
 from airflow.sdk import DAG
 from airflow.providers.standard.operators.bash import BashOperator
 
@@ -9,11 +10,16 @@ PROJECT_DIR = "/opt/pdp"
 # fall back to when the run was due, so the template still renders.
 RUN_DATE = "{{ (dag_run.logical_date or dag_run.run_after) | ds }}"
 
+default_args = {"retries": 2, "retry_delay": timedelta(minutes=5)}
+
 with DAG(
     dag_id="pdp_daily",
-    start_date=datetime(2026, 11, 1),  # earliest day a run (or backfill) may cover
-    schedule=None,      # manual only while Task Scheduler still owns the daily run
-    catchup=False,
+    # Timezone-aware start_date: the cron below is read in Israel time, so the run stays at
+    # 07:30 local across daylight-saving changes. Also the earliest day a run may cover.
+    start_date=pendulum.datetime(2026, 11, 1, tz="Asia/Jerusalem"),
+    schedule="30 7 * * *",  # daily 07:30. Keep the DAG paused until Task Scheduler is disabled (never both)
+    catchup=False,  # on unpause, don't create a run for every missed day since start_date
+    default_args=default_args,
     max_active_runs=1,  # DuckDB has one writer: never two runs loading at once
 ) as dag:
     garmin = BashOperator(
@@ -62,8 +68,10 @@ with DAG(
 
     watcher = BashOperator(
         task_id="watcher",
-        bash_command="echo One of the tasks has failed; exit 1",
+        bash_command=f"{PYTHON} -m pipeline.alert --date {RUN_DATE} --run-id {{{{ run_id }}}}; exit 1",
         trigger_rule="one_failed",
+        cwd=PROJECT_DIR,
+        retries=0,
     )
 
     [garmin, todoist, tracker, git] >> load_raw >> dbt >> summary

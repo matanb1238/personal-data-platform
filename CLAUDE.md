@@ -74,10 +74,11 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 
 ## Status (2026-12-10)
 - Done: M0–M3 (sources → raw → DuckDB → dbt 23 tests → MCP server + daily summary); SCRUM-15 status panel mod.
-- SCRUM-11 open: export task (11:51) didn't write on 12-10 (check folder access); close after one clean morning run.
-- M4 Airflow (outside the Build Sprint by choice): Airflow 3.4 in Docker (`airflow/`), image + mounts, DAG `pdp_daily`
-  (written by Matan) ran green end to end; modules take the run date, snapshots + summary skip past days.
-- Next: retries, schedule 07:30 Asia/Jerusalem, then hand over from Task Scheduler (never both). SCRUM-16..19 open.
+- M4: `pdp_daily` ready (retries, 07:30 Asia/Jerusalem, watcher → Todoist alert via `pipeline.alert`); DAG PAUSED.
+  Docker Desktop starts at sign-in; containers restart: always.
+- Next morning: SCRUM-11 check (LastTaskResult 0, daily.log "daily run OK", export < 36 h) → close it; then cutover:
+  Disable (not delete) Task Scheduler task → unpause DAG (runs the missed 07:30 at once) → green. Rollback = reverse.
+- Then step 8 after one clean scheduled__ run: remove run_daily.cmd/.last_success/task, docs, M4 done. SCRUM-16..19 open.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
