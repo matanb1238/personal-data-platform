@@ -74,7 +74,7 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 
 ## Status (2026-12-10)
 - Done: M0–M3 (sources → raw → DuckDB → dbt 23 tests → MCP server + daily summary); SCRUM-15 status panel mod.
-- M4: `pdp_daily` ready (retries, 07:30 Asia/Jerusalem, watcher → Todoist alert via `pipeline.alert`); DAG PAUSED.
+- M4 (SCRUM-29, epic A): `pdp_daily` ready (retries, 07:30 Asia/Jerusalem, watcher → Todoist alert via `pipeline.alert`); DAG PAUSED.
   Docker Desktop starts at sign-in; containers restart: always.
 - Next morning: SCRUM-11 check (LastTaskResult 0, daily.log "daily run OK", export < 36 h) → close it; then cutover:
   Disable (not delete) Task Scheduler task → unpause DAG (runs the missed 07:30 at once) → green. Rollback = reverse.
