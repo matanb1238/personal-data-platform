@@ -23,7 +23,7 @@ flowchart LR
     SUM --> C
     SUM --> PAN[Status panel<br/>Claude mod]
     M -.M5.-> B[Dashboard]
-    O[Scheduler<br/>Task Scheduler → Airflow] -.runs pipeline.daily.-> I
+    O[Scheduler<br/>Task Scheduler → Airflow 3.4] -.runs pipeline.daily.-> I
 ```
 
 ### How a day flows
@@ -35,10 +35,10 @@ It runs seven steps; a failing step is logged and the rest still run, and the ex
 | 1 | `garmin` | Activities, daily stats and sleep for the last N days | `data/raw/garmin/<entity>/dt=…json` |
 | 2 | `todoist` | Projects + tasks (snapshot of today), completed tasks (events by completion date) | `data/raw/todoist/…` |
 | 3 | `tracker` | Parses the markdown application tracker into rows (snapshot of today) | `data/raw/tracker/applications/…` |
-| 3b | `git` | This repo's commits (hash + timestamps) by local author date | `data/raw/git/commits/…` |
-| 4 | `load_raw` | Rebuilds one DuckDB table per raw folder (full refresh + lineage: `dt`, `_source_file`, `_loaded_at`) | `raw.<source>_<entity>` |
-| 5 | `dbt` | `dbt build`: staging views, mart tables, 23 tests; a failed test stops downstream models | `staging.*`, `marts.*` |
-| 6 | `summary` | Writes this week's numbers from `metrics.py` | `daily-summary.md` + `.json` counters (outside the repo) |
+| 4 | `git` | This repo's commits (hash + timestamps) by local author date | `data/raw/git/commits/…` |
+| 5 | `load_raw` | Rebuilds one DuckDB table per raw folder (full refresh + lineage: `dt`, `_source_file`, `_loaded_at`) | `raw.<source>_<entity>` |
+| 6 | `dbt` | `dbt build`: staging views, mart tables, 23 tests; a failed test stops downstream models | `staging.*`, `marts.*` |
+| 7 | `summary` | Writes this week's numbers from `metrics.py` | `daily-summary.md` + `.json` counters (outside the repo) |
 
 ### Layers
 - **Raw (files, then `raw.*`)** – API responses as they came, never edited. Snapshots (state on a day) and events
@@ -70,15 +70,16 @@ the pipeline would lock the warehouse for the summary step and for Claude.
 | Ingestion | Python 3.12+ (developed on 3.13), `garminconnect` | M0 |
 | Raw storage | JSON files → DuckDB | M0–M1 |
 | Transformation | dbt (dbt-duckdb) | M2 |
-| Scheduling | Windows Task Scheduler (interim) | M1 |
+| Scheduling | Windows Task Scheduler (interim, until Airflow takes over) | M1 |
 | Agent access | MCP server (official Python SDK) | M3 |
-| Orchestration | Airflow | M4 |
+| Status panel | Claude mod (TypeScript) reading the summary counters | M3 |
+| Orchestration | Airflow 3.4 in Docker Compose (LocalExecutor, Postgres metadata DB) | M4, in progress |
 | Dashboard + cloud | TBD | M5 |
 
 ## Design decisions
 - **Local-first.** DuckDB on a laptop until the model is proven; one cloud provider in M5.
 - **Private data stays out of the repo.** The repo is public; the warehouse file and the tracker export live outside it (paths in `.env`).
-- **Schedule first, orchestrate later.** Task Scheduler runs the daily entrypoint now so snapshot days stop getting lost; Airflow takes over the same entrypoint once there are dependencies, retries and backfills to manage.
+- **Schedule first, orchestrate later.** Task Scheduler runs the daily entrypoint now so snapshot days stop getting lost; Airflow (being set up in `airflow/`) takes over once there are dependencies, retries and backfills to manage. Airflow only orchestrates: tasks call the same module entrypoints, in the project's own Python environment, so Airflow's and dbt's libraries never share one.
 - **Raw is immutable.** Every API response lands as-is in `data/raw/<source>/<entity>/dt=YYYY-MM-DD.json`. Transformations never touch raw, so any model can be rebuilt from scratch.
 - **Unstable source, planned fallback.** The Garmin API wrapper is unofficial and has broken before when Garmin changed auth. The official bulk export covers history and acts as a fallback.
 - **LLM access with least privilege.** The MCP server opens a short-lived read-only DuckDB connection per call
@@ -96,8 +97,9 @@ ingestion/      Python extractors, one module per source, + load_raw (raw JSON �
 pipeline/       daily entrypoint the scheduler calls, dbt runner, daily summary
 mcp_server/     read-only MCP server (server.py), metric definitions (metrics.py), DB access (db.py)
 scripts/        Task Scheduler wrapper (run_daily.cmd)
+airflow/        Airflow in Docker Compose (docker-compose.yaml) and its DAGs (dags/)
 data/raw/       landed raw JSON (gitignored)
-dbt/            dbt project: staging (stg_*) and marts (fct_weekly_training, fct_applications) + tests
+dbt/            dbt project: staging (stg_*) and marts (fct_weekly_training, fct_applications, fct_build_sessions) + tests
 docs/           notes and diagrams
 ```
 
@@ -114,11 +116,18 @@ claude mcp add pdp-warehouse -- <repo>/.venv/Scripts/python.exe <repo>/mcp_serve
 ```
 Each step of `pipeline.daily` can also run on its own (see *How a day flows*).
 
+Airflow (M4, in progress; needs Docker):
+```bash
+cd airflow
+docker compose up airflow-init        # first time: metadata DB + admin user
+docker compose up -d                  # UI at http://localhost:8080
+```
+
 ## Milestones
 - [x] **M0** Repo, README, architecture; Garmin access; raw JSON landed
-- [ ] **M1** Todoist + application-tracker ingestion; DuckDB raw tables; daily scheduled run
-- [ ] **M2** dbt staging/marts + tests
-- [ ] **M3** MCP server over the warehouse (read-only SQL) + daily summary
-- [ ] **M4** Orchestration with Airflow
+- [x] **M1** Todoist + application-tracker ingestion; DuckDB raw tables; daily scheduled run
+- [x] **M2** dbt staging/marts + tests
+- [x] **M3** MCP server over the warehouse (read-only SQL + domain tools) + daily summary + status panel
+- [ ] **M4** Orchestration with Airflow (in progress: Airflow runs in Docker; DAG for the pipeline next)
 - [ ] **M5** Dashboard + cloud migration
 - [ ] **M6** (optional) Scheduled weekly-review agent
