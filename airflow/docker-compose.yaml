@@ -49,8 +49,10 @@ x-airflow-common:
   # In order to add custom dependencies or upgrade provider distributions you can use your extended image.
   # Comment the image line, place your Dockerfile in the directory where you placed the docker-compose.yaml
   # and uncomment the "build" line below, Then run `docker-compose build` to build the images.
-  image: ${AIRFLOW_IMAGE_NAME:-apache/airflow:3.4.0}
-  # build: .
+  image: pdp-airflow:3.4.0
+  build:
+    context: ..
+    dockerfile: airflow/Dockerfile
   env_file:
     - ${ENV_FILE_PATH:-.env}
   environment:
@@ -74,11 +76,23 @@ x-airflow-common:
     _PIP_ADDITIONAL_REQUIREMENTS: ${_PIP_ADDITIONAL_REQUIREMENTS:-}
     # The following line can be used to set a custom config file, stored in the local config folder
     AIRFLOW_CONFIG: '/opt/airflow/config/airflow.cfg'
+    # PDP paths inside the containers. They win over the Windows paths in the repo's
+    # .env, because the code calls load_dotenv() without override.
+    WAREHOUSE_PATH: /data/warehouse/warehouse.duckdb
+    TRACKER_EXPORT_PATH: /data/exports/applications.md
+    DAILY_SUMMARY_PATH: /data/exports/daily-summary.md
+    GARMIN_TOKEN_DIR: /home/airflow/.garminconnect
   volumes:
     - ${AIRFLOW_PROJ_DIR:-.}/dags:/opt/airflow/dags
     - ${AIRFLOW_PROJ_DIR:-.}/logs:/opt/airflow/logs
     - ${AIRFLOW_PROJ_DIR:-.}/config:/opt/airflow/config
     - ${AIRFLOW_PROJ_DIR:-.}/plugins:/opt/airflow/plugins
+    # PDP: the repo (code, data/raw, .env), and the private files that live outside it
+    # (host folders come from airflow/.env, which is gitignored)
+    - ..:/opt/pdp
+    - ${PDP_WAREHOUSE_DIR:?set PDP_WAREHOUSE_DIR in airflow/.env}:/data/warehouse
+    - ${PDP_EXPORTS_DIR:?set PDP_EXPORTS_DIR in airflow/.env}:/data/exports
+    - ${PDP_GARMIN_TOKEN_DIR:?set PDP_GARMIN_TOKEN_DIR in airflow/.env}:/home/airflow/.garminconnect
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on:
     &airflow-common-depends-on

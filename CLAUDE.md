@@ -41,8 +41,12 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - `data/raw/` and `*.duckdb` are gitignored.
 - Warehouse: DuckDB file **outside the repo**, path in `WAREHOUSE_PATH` (`.env`) — the repo is public and
   the tables hold private data (decided 2026-12-08).
-- `airflow/` — Docker Compose (LocalExecutor, Postgres), `dags/`; secrets in `airflow/.env` (gitignored).
-  Run from `airflow/`: `docker compose up -d`, UI http://localhost:8080. Containers run in UTC.
+- `airflow/` — Docker Compose (LocalExecutor, Postgres), `dags/`; secrets + host folders in `airflow/.env`
+  (gitignored, template `.env.example`). Image `pdp-airflow` (`airflow/Dockerfile`, context = repo root) adds
+  the project venv at `/opt/pdp-venv`; repo mounted at `/opt/pdp`, warehouse `/data/warehouse`, exports
+  `/data/exports`; Linux paths set in compose `environment` (win over `.env`: load_dotenv no override).
+  Run from `airflow/`: `docker compose build airflow-scheduler` (one service: avoids a parallel-tag race),
+  `docker compose up -d`, UI http://localhost:8080. Containers run in UTC.
 - Daily entrypoint: `python -m pipeline.daily` (ingest last days + load). Windows Task Scheduler runs it
   until Airflow (M4) takes over the same entrypoint (decided 2026-12-08).
   Task "PDP daily pipeline": daily 07:30 + 5 min after logon (catch-up), runs `scripts/run_daily.cmd`
@@ -72,8 +76,9 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   (window closed, 0xC000013A) → ran manually OK. Close after one clean morning run.
 - M4 Airflow (started 12-10, outside the Build Sprint by choice): step 1 done — Airflow 3.4 in Docker Compose
   (`airflow/`, LocalExecutor, Postgres metadata DB), first DAG `hello_pdp` written by Matan, ran green.
-- Next: step 2 — mount the project into the containers, run the pipeline modules as tasks; tasks take the
-  logical date (`{{ ds }}`), not date.today() (containers are UTC). Sprint items SCRUM-16..19 still open.
+- M4 step 2 done: custom image + mounts; project code in the container reads the warehouse (read-only test).
+- Next: step 3 — Matan writes DAG `pdp_daily` (task per step, `{{ ds }}`, schedule=None while Task Scheduler
+  owns the writes: never both). Sprint items SCRUM-16..19 still open.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
