@@ -41,6 +41,8 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 - `data/raw/` and `*.duckdb` are gitignored.
 - Warehouse: DuckDB file **outside the repo**, path in `WAREHOUSE_PATH` (`.env`) — the repo is public and
   the tables hold private data (decided 2026-12-08).
+- `airflow/` — Docker Compose (LocalExecutor, Postgres), `dags/`; secrets in `airflow/.env` (gitignored).
+  Run from `airflow/`: `docker compose up -d`, UI http://localhost:8080. Containers run in UTC.
 - Daily entrypoint: `python -m pipeline.daily` (ingest last days + load). Windows Task Scheduler runs it
   until Airflow (M4) takes over the same entrypoint (decided 2026-12-08).
   Task "PDP daily pipeline": daily 07:30 + 5 min after logon (catch-up), runs `scripts/run_daily.cmd`
@@ -64,17 +66,14 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   `# | Company | Role | Track | Channel | Applied | Stage | Next action`, Stage = `**<status> YYYY-MM-DD** text`.
   Headers normalized to snake_case at landing; staging parses Stage and unions the v1 format (to 12-08).
 
-## Status (2026-12-09)
-- Done: M0; 3 extractors; SCRUM-10 load_raw + `pipeline.daily`; SCRUM-13 dbt (4 models, 16/16 tests). Garmin raw 09-30→12-08.
-- Done 12-08: SCRUM-12 — `mcp_server/server.py` (mcp 2.x `MCPServer`, stdio): list_tables, describe_table,
-  run_query (read-only, external access off, one SELECT, 200-row cap). Accepted: Claude Desktop answered 54.1 km / 8 runs.
-- 12-09: 07:30 run missed (Windows Update restart → logged off); caught up manually, added logon trigger.
-- Done 12-09: SCRUM-14 — domain tools (running_summary, weekly_training, application_funnel), daily summary step,
-  README architecture. Accepted: Desktop answered "how was my week?" unprompted. Epic B (SCRUM-6) closed; M3 done.
-- 12-09: SCRUM-11 — tracker v2 export parsed in staging; stale = export >36 h. Export task at 11:51 (suggest after
-  17:47 scan). Close after one clean morning run.
-- 12-09: SCRUM-15 — git commits = 4th source → fct_build_sessions; summary writes .json counters; `pdp-status` mod
-  (dev-mods folder, 2/2 tests). Accepted + Done. Dropped: workouts, warm messages (no source). Next: M4 Airflow.
+## Status (2026-12-10)
+- Done: M0–M3 (3+1 sources → raw → DuckDB → dbt 23 tests → MCP server + daily summary); SCRUM-15 status panel mod.
+- SCRUM-11 open: tracker export task (11:51) did not write on 12-10 (check folder access); 12-10 run interrupted
+  (window closed, 0xC000013A) → ran manually OK. Close after one clean morning run.
+- M4 Airflow (started 12-10, outside the Build Sprint by choice): step 1 done — Airflow 3.4 in Docker Compose
+  (`airflow/`, LocalExecutor, Postgres metadata DB), first DAG `hello_pdp` written by Matan, ran green.
+- Next: step 2 — mount the project into the containers, run the pipeline modules as tasks; tasks take the
+  logical date (`{{ ds }}`), not date.today() (containers are UTC). Sprint items SCRUM-16..19 still open.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
