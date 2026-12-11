@@ -9,6 +9,24 @@ sources:
         description: One row per Garmin activity, landed under its local start date (dt).
       - name: garmin_daily_stats
       - name: garmin_sleep
+      - name: garmin_training_readiness
+        description: Training readiness readings; several per day (wake-up reset + realtime updates).
+      - name: garmin_hrv
+        description: One object per day; hrvSummary holds last night's average, weekly average and status.
+      - name: garmin_training_status
+        description: Training status, acute/chronic load and latest VO2max as of each day; maps keyed by device id.
+      - name: garmin_max_metrics
+        description: VO2max measurements; rows only on days one was measured.
+      - name: garmin_endurance_score
+        description: Endurance score as of each day.
+      - name: garmin_body_battery
+        description: Body battery per day (charged, drained, and the level through the day).
+      - name: garmin_race_predictions
+        description: Predicted 5K/10K/half/marathon times (seconds) per day.
+      - name: garmin_hill_score
+        description: Hill score (overall, strength, endurance) per day.
+      - name: garmin_lactate_threshold
+        description: Lactate-threshold updates, one row per metric per change (rows only on days it changed).
       - name: todoist_projects
       - name: todoist_tasks
       - name: todoist_completed_tasks

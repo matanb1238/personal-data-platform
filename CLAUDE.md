@@ -61,7 +61,10 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
 ## Sources
 - **Garmin**: `garminconnect` >= 0.3 (unofficial, breaks when Garmin changes auth).
   `Garmin(email, pw, prompt_mfa=...).login(TOKEN_DIR)` loads cached tokens or logs in and saves
-  them to `~/.garminconnect/garmin_tokens.json`. Entities: activities, daily_stats, sleep.
+  them to `~/.garminconnect/garmin_tokens.json`. Entities: activities, daily_stats, sleep + fitness (12-11):
+  training_readiness, hrv, training_status, max_metrics, endurance_score (one call/day), body_battery,
+  race_predictions, hill_score, lactate_threshold (ranged calls in 28-day windows, split by day). All date-keyed
+  → backfillable; 0.5 s pause between calls. History from 2026-09-30; HRV from 10-08, VO2max/LT from 11-01.
   Fallback: official Garmin bulk export.
 - **Todoist**: API v1 (`https://api.todoist.com/api/v1`), token in `TODOIST_TOKEN`.
   Cursor pagination (`next_cursor`). Entities: projects + tasks (snapshots, dt = extraction day),
@@ -73,11 +76,12 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   Headers normalized to snake_case at landing; staging parses Stage and unions the v1 format (to 12-08).
 
 ## Status (2026-12-11)
-- Done: M0–M3 (sources → raw → DuckDB → dbt 23 tests → MCP server + daily summary); SCRUM-15 status panel mod; SCRUM-11 closed.
-- M4 (SCRUM-29, epic A): CUTOVER DONE 12-11 — Task Scheduler task Disabled (not deleted), `pdp_daily` unpaused;
-  first scheduled__ run (12-11) green, watcher skipped. Airflow is now the only scheduler. Rollback: pause DAG + Enable task.
-- Next: check tomorrow's 07:30 scheduled__ run is green on its own → step 8: remove run_daily.cmd/.last_success/task,
-  docs (CLAUDE.md Environment, README), close SCRUM-29, M4 done. Then Garmin readiness/HRV entities (after M4). SCRUM-16..19 open.
+- Done: M0–M3; SCRUM-15 panel mod; SCRUM-11 closed. Garmin fitness (8 entities, backfilled from 09-30) →
+  9 stg models + `fct_daily_fitness` (one row/day, VO2max/LT carried forward); MCP instructions mention it.
+- M4 (SCRUM-29): cutover done 12-11 (Task Scheduler task Disabled, DAG unpaused); scheduled runs green, incl. a
+  scheduler-fired test at 12:30. Rollback until step 8: pause DAG + Enable task.
+- Next: tomorrow's 07:30 scheduled__ run green → step 8 (remove run_daily.cmd/.last_success/task, docs, close
+  SCRUM-29, M4 done). Then SCRUM-16 skill (needs CV + 2–3 JDs + where it lives). SCRUM-17..19 open.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:

@@ -55,3 +55,69 @@ models:
         data_tests: [unique, not_null]
       - name: est_hours
         data_tests: [not_null]
+
+  # Garmin fitness (readiness, recovery, fitness). Grain: one row per day unless noted.
+  - name: stg_garmin__training_readiness
+    description: Morning training-readiness score per day (wake-up reading; earliest reading as fallback).
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: stg_garmin__hrv
+    description: Overnight HRV per night, dated by the morning it ends.
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+      - name: hrv_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [balanced, unbalanced, low, poor, none]  # none = baseline still building
+  - name: stg_garmin__body_battery
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: stg_garmin__training_status
+    description: Training status, acute/chronic load and load balance as of each day.
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: stg_garmin__max_metrics
+    description: One row per VO2max measurement.
+    columns:
+      - name: day
+        data_tests: [not_null]
+  - name: stg_garmin__endurance_score
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: stg_garmin__race_predictions
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: stg_garmin__hill_score
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: stg_garmin__lactate_threshold
+    description: One row per lactate-threshold update per metric. Grain is (day, metric).
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "day || '|' || metric"
+    columns:
+      - name: metric
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [speed, heart_rate, power]
+
+  - name: fct_daily_fitness
+    description: >
+      One row per day: readiness, HRV, body battery, training status and load, fitness scores,
+      race predictions and running km. VO2max and lactate threshold are carried forward
+      (latest known value as of each day).
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+      - name: run_km
+        data_tests: [not_null]

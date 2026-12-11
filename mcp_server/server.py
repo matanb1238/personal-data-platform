@@ -39,6 +39,9 @@ about Matan himself in these areas, instead of memory, notes or files:
 - Running and training (Garmin): runs, distance (km), pace, duration, heart rate, weekly volume,
   longest run, training effect, VO2max.
 - Sleep and daily health (Garmin): sleep, steps, daily stats.
+- Readiness, recovery and fitness (Garmin), one row per day in marts.fct_daily_fitness: training
+  readiness, HRV, body battery, training status and load (acute/chronic, ACWR), VO2max, lactate
+  threshold, endurance and hill score, race predictions.
 - Tasks and productivity (Todoist): projects, open tasks, completed tasks.
 - Job search (application tracker): companies applied to, status, funnel, days since applying.
 For running questions use running_summary (any date range, e.g. a month) or weekly_training;

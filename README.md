@@ -15,7 +15,7 @@ flowchart LR
     I --> R[(Raw layer<br/>JSON, dt= partitions)]
     R --> D[(DuckDB raw.*)]
     D --> S[dbt staging.*<br/>views]
-    S --> M[dbt marts.*<br/>fct_weekly_training<br/>fct_applications]
+    S --> M[dbt marts.*<br/>fct_weekly_training<br/>fct_daily_fitness<br/>fct_applications]
     M --> MX[metrics.py<br/>one definition per metric]
     MX --> P[MCP server<br/>domain tools + read-only SQL]
     MX --> SUM[daily-summary.md<br/>counts only]
@@ -46,7 +46,7 @@ garmin, todoist, tracker, git  (parallel)  ->  load_raw  ->  dbt  ->  summary
 
 | # | Step | What it does | Output |
 |---|---|---|---|
-| 1 | `garmin` | Activities, daily stats and sleep for the last N days | `data/raw/garmin/<entity>/dt=…json` |
+| 1 | `garmin` | Activities, daily stats, sleep and fitness (readiness, HRV, body battery, training status, VO2max, lactate threshold, race predictions, endurance/hill score) for the last N days | `data/raw/garmin/<entity>/dt=…json` |
 | 2 | `todoist` | Projects + tasks (snapshot of today), completed tasks (events by completion date) | `data/raw/todoist/…` |
 | 3 | `tracker` | Parses the markdown application tracker into rows (snapshot of today) | `data/raw/tracker/applications/…` |
 | 4 | `git` | This repo's commits (hash + timestamps) by local author date | `data/raw/git/commits/…` |
@@ -115,7 +115,7 @@ mcp_server/     read-only MCP server (server.py), metric definitions (metrics.py
 scripts/        Task Scheduler wrapper (run_daily.cmd)
 airflow/        Airflow in Docker Compose (docker-compose.yaml) and its DAGs (dags/)
 data/raw/       landed raw JSON (gitignored)
-dbt/            dbt project: staging (stg_*) and marts (fct_weekly_training, fct_applications, fct_build_sessions) + tests
+dbt/            dbt project: staging (stg_*) and marts (fct_weekly_training, fct_daily_fitness, fct_applications, fct_build_sessions) + tests
 docs/           notes and diagrams
 ```
 
