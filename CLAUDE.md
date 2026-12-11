@@ -72,13 +72,12 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   `# | Company | Role | Track | Channel | Applied | Stage | Next action`, Stage = `**<status> YYYY-MM-DD** text`.
   Headers normalized to snake_case at landing; staging parses Stage and unions the v1 format (to 12-08).
 
-## Status (2026-12-10)
-- Done: M0–M3 (sources → raw → DuckDB → dbt 23 tests → MCP server + daily summary); SCRUM-15 status panel mod.
-- M4 (SCRUM-29, epic A): `pdp_daily` ready (retries, 07:30 Asia/Jerusalem, watcher → Todoist alert via `pipeline.alert`); DAG PAUSED.
-  Docker Desktop starts at sign-in; containers restart: always.
-- Next morning: SCRUM-11 check (LastTaskResult 0, daily.log "daily run OK", export < 36 h) → close it; then cutover:
-  Disable (not delete) Task Scheduler task → unpause DAG (runs the missed 07:30 at once) → green. Rollback = reverse.
-- Then step 8 after one clean scheduled__ run: remove run_daily.cmd/.last_success/task, docs, M4 done. SCRUM-16..19 open.
+## Status (2026-12-11)
+- Done: M0–M3 (sources → raw → DuckDB → dbt 23 tests → MCP server + daily summary); SCRUM-15 status panel mod; SCRUM-11 closed.
+- M4 (SCRUM-29, epic A): CUTOVER DONE 12-11 — Task Scheduler task Disabled (not deleted), `pdp_daily` unpaused;
+  first scheduled__ run (12-11) green, watcher skipped. Airflow is now the only scheduler. Rollback: pause DAG + Enable task.
+- Next: check tomorrow's 07:30 scheduled__ run is green on its own → step 8: remove run_daily.cmd/.last_success/task,
+  docs (CLAUDE.md Environment, README), close SCRUM-29, M4 done. Then Garmin readiness/HRV entities (after M4). SCRUM-16..19 open.
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
