@@ -3,7 +3,6 @@
 __pycache__/
 data/raw/*
 !data/raw/.gitkeep
-data/.last_success
 *.duckdb
 .idea/
 explore.py

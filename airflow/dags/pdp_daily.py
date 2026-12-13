@@ -17,7 +17,7 @@ with DAG(
     # Timezone-aware start_date: the cron below is read in Israel time, so the run stays at
     # 07:30 local across daylight-saving changes. Also the earliest day a run may cover.
     start_date=pendulum.datetime(2026, 11, 1, tz="Asia/Jerusalem"),
-    schedule="30 7 * * *",  # daily 07:30. Keep the DAG paused until Task Scheduler is disabled (never both)
+    schedule="30 7 * * *",  # daily 07:30 Israel time; the only scheduler (single DuckDB writer)
     catchup=False,  # on unpause, don't create a run for every missed day since start_date
     default_args=default_args,
     max_active_runs=1,  # DuckDB has one writer: never two runs loading at once

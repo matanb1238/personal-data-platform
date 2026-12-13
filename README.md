@@ -23,7 +23,7 @@ flowchart LR
     SUM --> C
     SUM --> PAN[Status panel<br/>Claude mod]
     M -.M5.-> B[Dashboard]
-    O[Airflow 3.4 DAG pdp_daily<br/>takes over from Task Scheduler] -.runs each step.-> I
+    O[Airflow 3.4 DAG pdp_daily<br/>daily 07:30] -.runs each step.-> I
     O -.on failure.-> TD[Todoist alert task]
 ```
 
@@ -84,7 +84,7 @@ the pipeline would lock the warehouse for the summary step and for Claude.
 | Ingestion | Python 3.12+ (developed on 3.13), `garminconnect` | M0 |
 | Raw storage | JSON files → DuckDB | M0–M1 |
 | Transformation | dbt (dbt-duckdb) | M2 |
-| Scheduling | Windows Task Scheduler (interim, replaced by Airflow in M4) | M1 |
+| Scheduling | Windows Task Scheduler (interim, M1), replaced by Airflow in M4 | M1–M4 |
 | Agent access | MCP server (official Python SDK) | M3 |
 | Status panel | Claude mod (TypeScript) reading the summary counters | M3 |
 | Orchestration | Airflow 3.4 in Docker Compose (LocalExecutor, Postgres metadata DB), custom image with the project venv | M4 |
@@ -93,7 +93,7 @@ the pipeline would lock the warehouse for the summary step and for Claude.
 ## Design decisions
 - **Local-first.** DuckDB on a laptop until the model is proven; one cloud provider in M5.
 - **Private data stays out of the repo.** The repo is public; the warehouse file and the tracker export live outside it (paths in `.env`).
-- **Schedule first, orchestrate later.** Task Scheduler runs the daily entrypoint now so snapshot days stop getting lost; Airflow (`airflow/`) takes over now that there are dependencies, retries and backfills to manage, with Task Scheduler disabled (not deleted) first as the rollback. Airflow only orchestrates: tasks call the same module entrypoints, in the project's own Python environment, so Airflow's and dbt's libraries never share one.
+- **Schedule first, orchestrate later.** Task Scheduler ran the daily entrypoint first so snapshot days stopped getting lost; Airflow (`airflow/`) took over once there were dependencies, retries and backfills to manage. The cutover kept Task Scheduler disabled (not deleted) as the rollback until the DAG's own scheduled runs were green, then removed it. Airflow only orchestrates: tasks call the same module entrypoints, in the project's own Python environment, so Airflow's and dbt's libraries never share one.
 - **Raw is immutable.** Every API response lands as-is in `data/raw/<source>/<entity>/dt=YYYY-MM-DD.json`. Transformations never touch raw, so any model can be rebuilt from scratch.
 - **Unstable source, planned fallback.** The Garmin API wrapper is unofficial and has broken before when Garmin changed auth. The official bulk export covers history and acts as a fallback.
 - **LLM access with least privilege.** The MCP server opens a short-lived read-only DuckDB connection per call
@@ -112,7 +112,6 @@ the pipeline would lock the warehouse for the summary step and for Claude.
 ingestion/      Python extractors, one module per source, + load_raw (raw JSON → DuckDB)
 pipeline/       daily entrypoint the scheduler calls, dbt runner, daily summary
 mcp_server/     read-only MCP server (server.py), metric definitions (metrics.py), DB access (db.py)
-scripts/        Task Scheduler wrapper (run_daily.cmd)
 airflow/        Airflow in Docker Compose (docker-compose.yaml) and its DAGs (dags/)
 data/raw/       landed raw JSON (gitignored)
 dbt/            dbt project: staging (stg_*) and marts (fct_weekly_training, fct_daily_fitness, fct_applications, fct_build_sessions) + tests
@@ -146,6 +145,6 @@ docker compose up -d                  # UI at http://localhost:8080; unpause pdp
 - [x] **M1** Todoist + application-tracker ingestion; DuckDB raw tables; daily scheduled run
 - [x] **M2** dbt staging/marts + tests
 - [x] **M3** MCP server over the warehouse (read-only SQL + domain tools) + daily summary + status panel
-- [ ] **M4** Orchestration with Airflow (DAG `pdp_daily` runs green from Docker; handover from Task Scheduler next)
+- [x] **M4** Orchestration with Airflow (DAG `pdp_daily` in Docker is the only scheduler)
 - [ ] **M5** Dashboard + cloud migration
 - [ ] **M6** (optional) Scheduled weekly-review agent

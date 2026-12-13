@@ -49,13 +49,12 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   `/data/exports`; Linux paths set in compose `environment` (win over `.env`: load_dotenv no override).
   Run from `airflow/`: `docker compose build airflow-scheduler` (one service: avoids a parallel-tag race),
   `docker compose up -d`, UI http://localhost:8080. Containers run in UTC.
-- Daily entrypoint: `python -m pipeline.daily` (ingest last days + load). Windows Task Scheduler runs it
-  until Airflow (M4) takes over the same entrypoint (decided 2026-12-08).
-  Task "PDP daily pipeline": daily 07:30 + 5 min after logon (catch-up), runs `scripts/run_daily.cmd`
-  (skips if `data/.last_success` = today; window shows the run and stays open until a key, auto-closes
-  after 11 h; passes the exit code on), start-in = repo root, runs on battery, 12-h limit, only while
-  Matan is logged on (a Windows Update restart logs him off — hence the logon trigger, added 12-09). Check: `Get-ScheduledTaskInfo
-  -TaskName "PDP daily pipeline"` (LastTaskResult 0 = ok) and the tail of `<warehouse dir>/logs/daily.log`.
+- Scheduling: Airflow DAG `pdp_daily` is the only scheduler (since 2026-12-11; Task Scheduler task removed
+  12-13): daily 07:30 Asia/Jerusalem, each step = one module entrypoint, retries, Todoist alert on failure.
+  Docker Desktop auto-starts with Windows. Check: `docker compose exec -T airflow-scheduler airflow dags
+  list-runs pdp_daily` (from `airflow/`); fix a failed run with `airflow tasks clear` on the failed tasks.
+  ⚠️ The warehouse has a single writer: close DuckDB UI / other sessions before 07:30, or `load_raw` fails
+  with "Permission denied" (happened 12-13). `python -m pipeline.daily` = manual fallback (all steps, one process).
 - Tasks are tracked in Jira (matanb.atlassian.net, project SCRUM): epic A = SCRUM-5, epic B = SCRUM-6.
 
 ## Sources
@@ -75,13 +74,11 @@ end-to-end story to present. Time cap: 5–6 h/week; job search always comes fir
   `# | Company | Role | Track | Channel | Applied | Stage | Next action`, Stage = `**<status> YYYY-MM-DD** text`.
   Headers normalized to snake_case at landing; staging parses Stage and unions the v1 format (to 12-08).
 
-## Status (2026-12-11)
-- Done: M0–M3; SCRUM-15 panel mod; SCRUM-11 closed. Garmin fitness (8 entities, backfilled from 09-30) →
-  9 stg models + `fct_daily_fitness` (one row/day, VO2max/LT carried forward); MCP instructions mention it.
-- M4 (SCRUM-29): cutover done 12-11 (Task Scheduler task Disabled, DAG unpaused); scheduled runs green, incl. a
-  scheduler-fired test at 12:30. Rollback until step 8: pause DAG + Enable task.
-- Next: tomorrow's 07:30 scheduled__ run green → step 8 (remove run_daily.cmd/.last_success/task, docs, close
-  SCRUM-29, M4 done). Then SCRUM-16 skill (needs CV + 2–3 JDs + where it lives). SCRUM-17..19 open.
+## Status (2026-12-13)
+- Done: M0–M4. M4 (SCRUM-29, closed 12-13): Airflow `pdp_daily` is the only scheduler; Task Scheduler task,
+  `run_daily.cmd` and `.last_success` removed. Garmin fitness → 9 stg models + `fct_daily_fitness` (12-11).
+- 12-13 07:30 run failed at load_raw (DuckDB UI held the warehouse file); cleared + re-run green.
+- Next: SCRUM-16 skill (needs CV + 2–3 JDs + where it lives). SCRUM-17..19 open. Then M5 (dashboard + cloud).
 
 ## End of session (always)
 Before we finish a session: update the "## Status" section (dated, max 6 lines:
@@ -94,6 +91,6 @@ Re-ordered 2026-12-08 to match the Jira build sprint (MCP moved up from optional
 - M1 Todoist + application tracker; DuckDB raw tables + `pipeline.daily` + Task Scheduler (SCRUM-10/11, due 12-17)
 - M2 dbt staging/marts (fct_workouts, fct_tasks, fct_applications, dim_date) + tests (SCRUM-13, due 12-28)
 - M3 MCP server over the warehouse + daily summary file (SCRUM-12/14, due 2027-01-08)
-- M4 Orchestration — Airflow (decided 2026-11-02; more common in Israeli DE job postings), replaces Task Scheduler
+- M4 Orchestration — Airflow (decided 2026-11-02; more common in Israeli DE job postings), replaces Task Scheduler (done 2026-12-13)
 - M5 Dashboard + one cloud (BigQuery likely)
 - M6 (optional) weekly-review agent

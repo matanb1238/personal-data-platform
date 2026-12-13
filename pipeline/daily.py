@@ -5,7 +5,8 @@ Usage:
     python -m pipeline.daily            # last 3 days (default)
     python -m pipeline.daily --days 7
 
-This is the one entrypoint the scheduler calls (Task Scheduler now, Airflow later).
+Manual fallback that runs every step in one process; Airflow (pdp_daily) calls the same
+module entrypoints one task at a time.
 Each step runs on its own: a failing source is logged and the rest still run, and the load
 always runs so the warehouse reflects whatever raw data exists. The exit code is 1 if any
 step failed, so the scheduler can show the run as failed.
