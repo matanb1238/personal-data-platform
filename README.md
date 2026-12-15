@@ -28,10 +28,7 @@ flowchart LR
 ```
 
 ### How a day flows
-`pipeline.daily` is the single entrypoint the scheduler calls (07:30, plus a catch-up 5 minutes after logon).
-It runs seven steps; a failing step is logged and the rest still run, and the exit code is 1 if any failed.
-
-In Airflow the same steps are tasks of the DAG `pdp_daily` (`airflow/dags/`), daily at 07:30 Israel time:
+The Airflow DAG `pdp_daily` (`airflow/dags/`) runs seven steps, one task each, daily at 07:30 Israel time:
 
 ```
 garmin, todoist, tracker, git  (parallel)  ->  load_raw  ->  dbt  ->  summary
@@ -44,6 +41,9 @@ garmin, todoist, tracker, git  (parallel)  ->  load_raw  ->  dbt  ->  summary
   snapshots (open tasks, the tracker) and the summary skip past days, since today's state must not be filed
   under an old date.
 
+`python -m pipeline.daily` runs the same steps in one process, as a manual fallback when Airflow is down:
+a failing step is logged, the rest still run, and the exit code is 1 if any failed.
+
 | # | Step | What it does | Output |
 |---|---|---|---|
 | 1 | `garmin` | Activities, daily stats, sleep and fitness (readiness, HRV, body battery, training status, VO2max, lactate threshold, race predictions, endurance/hill score) for the last N days | `data/raw/garmin/<entity>/dt=…json` |
@@ -51,7 +51,7 @@ garmin, todoist, tracker, git  (parallel)  ->  load_raw  ->  dbt  ->  summary
 | 3 | `tracker` | Parses the markdown application tracker into rows (snapshot of today) | `data/raw/tracker/applications/…` |
 | 4 | `git` | This repo's commits (hash + timestamps) by local author date | `data/raw/git/commits/…` |
 | 5 | `load_raw` | Rebuilds one DuckDB table per raw folder (full refresh + lineage: `dt`, `_source_file`, `_loaded_at`) | `raw.<source>_<entity>` |
-| 6 | `dbt` | `dbt build`: staging views, mart tables, 23 tests; a failed test stops downstream models | `staging.*`, `marts.*` |
+| 6 | `dbt` | `dbt build`: staging views, mart tables and their tests; a failed test stops downstream models | `staging.*`, `marts.*` |
 | 7 | `summary` | Writes this week's numbers from `metrics.py` | `daily-summary.md` + `.json` counters (outside the repo) |
 
 ### Layers
@@ -60,7 +60,8 @@ garmin, todoist, tracker, git  (parallel)  ->  load_raw  ->  dbt  ->  summary
 - **Staging (`staging.*`, dbt views)** – one model per source entity: renamed, typed, units in column names
   (`distance_km`, `duration_s`), unknown values as `NULL`.
 - **Marts (`marts.*`, dbt tables)** – the answers: weekly running volume (empty weeks filled), one row per
-  application with its latest status and status group.
+  day of fitness and recovery (VO2max and lactate threshold carried forward), one row per application with its
+  latest status and status group, and estimated build sessions from commit times.
 - **Metrics (`mcp_server/metrics.py`)** – the only place a number such as "km this month" or "open
   applications" is defined. The MCP tools and the daily summary both call it, so they can't disagree.
 
@@ -77,6 +78,10 @@ garmin, todoist, tracker, git  (parallel)  ->  load_raw  ->  dbt  ->  summary
 DuckDB allows one writer per file. Every reader opens a short-lived read-only connection and closes it, and
 dbt runs in its own process because dbt-duckdb keeps its connection open until the process exits — otherwise
 the pipeline would lock the warehouse for the summary step and for Claude.
+
+The limit works both ways: a reader that stays open, even a read-only one such as a DuckDB UI session, can block
+the writer, and `load_raw` then fails with "Permission denied". Close such sessions before the 07:30 run; after a
+failure, clear the failed tasks in Airflow (loads are idempotent, so a re-run is safe).
 
 ## Stack
 | Layer | Tool | Status |
@@ -110,7 +115,7 @@ the pipeline would lock the warehouse for the summary step and for Claude.
 ## Repo layout
 ```
 ingestion/      Python extractors, one module per source, + load_raw (raw JSON → DuckDB)
-pipeline/       daily entrypoint the scheduler calls, dbt runner, daily summary
+pipeline/       dbt runner, daily summary, Todoist failure alert, and daily.py (manual run of all steps)
 mcp_server/     read-only MCP server (server.py), metric definitions (metrics.py), DB access (db.py)
 airflow/        Airflow in Docker Compose (docker-compose.yaml) and its DAGs (dags/)
 data/raw/       landed raw JSON (gitignored)
@@ -124,7 +129,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt
 cp .env.example .env                                  # Garmin login, Todoist token, tracker export + warehouse paths
 python -m ingestion.garmin --days 30                  # first run: interactive login (MFA if enabled)
-python -m pipeline.daily                              # every day: last 3 days from all sources → DuckDB → dbt → summary
+python -m pipeline.daily                              # manual full run: last 3 days from all sources → DuckDB → dbt → summary
 python -m pipeline.transform build                    # dbt only: models + tests
 python -m pipeline.summary                            # daily summary only
 claude mcp add pdp-warehouse -- <repo>/.venv/Scripts/python.exe <repo>/mcp_server/server.py
