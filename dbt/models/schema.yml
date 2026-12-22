@@ -134,3 +134,15 @@ models:
         data_tests: [not_null]
       - name: distance_km
         data_tests: [not_null]
+  - name: pvt_race_health_daily
+    description: >
+      Daily health slice for the race site's health page (Wix HealthDaily, readable by anyone at Matan's request).
+    columns:
+      - name: wix_id
+        data_tests: [unique, not_null]
+  - name: pvt_race_health_weekly
+    description: >
+      Weekly running physiology (HR, cadence, HR zones, easy-run HR vs pace) for the race site's health page (Wix HealthWeekly, readable by anyone).
+    columns:
+      - name: wix_id
+        data_tests: [unique, not_null]
