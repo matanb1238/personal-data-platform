@@ -134,3 +134,15 @@ models:
         data_tests: [not_null]
       - name: distance_km
         data_tests: [not_null]
+  - name: pvt_race_health_daily
+    description: >
+      PRIVATE daily health slice for the race site's owner-only area (Wix HealthDaily, read = item owner only).
+    columns:
+      - name: wix_id
+        data_tests: [unique, not_null]
+  - name: pvt_race_health_weekly
+    description: >
+      PRIVATE weekly running physiology (HR, cadence, HR zones, easy-run HR vs pace) for the owner-only area.
+    columns:
+      - name: wix_id
+        data_tests: [unique, not_null]

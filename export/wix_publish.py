@@ -85,6 +85,54 @@ COLLECTIONS = [
 ]
 PUBLIC_READ = {"insert": "ADMIN", "update": "ADMIN", "remove": "ADMIN", "read": "ANYONE"}
 
+# PRIVATE health data (owner-only area). Each item is owned by Matan's member id and the
+# collection's read permission is SITE_MEMBER_AUTHOR, so only his own login can read it.
+# publish_private() checks that permission on Wix before every write and stops if it differs.
+PRIVATE_READ = "SITE_MEMBER_AUTHOR"
+PRIVATE = {
+    "HealthDaily": ("marts.pvt_race_health_daily", [
+        "day", "run_km", "resting_hr", "hrv_ms", "hrv_week_avg_ms", "hrv_status", "sleep_score",
+        "readiness_score", "body_battery_high", "body_battery_low", "acute_load", "chronic_load", "acwr", "vo2max"]),
+    "HealthWeekly": ("marts.pvt_race_health_weekly", [
+        "week_start", "avg_hr", "cadence_spm", "z1_min", "z2_min", "z3_min", "z4_min", "z5_min",
+        "easy_avg_hr", "easy_pace_s"]),
+}
+
+
+def camel(name: str) -> str:
+    head, *rest = name.split("_")
+    return head + "".join(w.capitalize() for w in rest)
+
+
+def private_read_permission(collection: str) -> str | None:
+    r = requests.get(f"{API}/collections/{collection}", headers=headers(), timeout=TIMEOUT_S)
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    return (r.json().get("collection", {}).get("permissions") or {}).get("read")
+
+
+def publish_private(dry_run: bool) -> None:
+    """Push the private health marts, owned by WIX_PRIVATE_MEMBER_ID. Skips when that is not set."""
+    member = os.getenv("WIX_PRIVATE_MEMBER_ID")
+    if not member:
+        log.info("WIX_PRIVATE_MEMBER_ID not set: private health collections skipped")
+        return
+    for collection, (table, cols) in PRIVATE.items():
+        with connect() as con:
+            cur = con.execute(f"SELECT wix_id, {', '.join(cols)} FROM {table} ORDER BY 1")
+            names = [d[0] for d in cur.description]
+            rows = [dict(zip(names, row)) for row in cur.fetchall()]
+        items = [{"id": row["wix_id"],
+                  "data": {**{camel(c): to_json_value(row[c]) for c in cols}, "_owner": member}} for row in rows]
+        if dry_run:
+            log.info("%s: %d private items (not printed)", collection, len(items))
+            continue
+        read = private_read_permission(collection)
+        if read != PRIVATE_READ:
+            raise RuntimeError(f"{collection}: read permission is {read!r}, expected {PRIVATE_READ}; refusing to publish health data")
+        bulk_save(collection, items)
+
 
 def headers() -> dict:
     key, site = os.getenv("WIX_API_KEY"), os.getenv("WIX_SITE_ID")
@@ -183,10 +231,12 @@ def main() -> int:
     race = race_item(datetime.now(timezone.utc))
     if args.dry_run:
         print(json.dumps({WEEKS: weeks, RACE: [race]}, ensure_ascii=False, indent=2))
+        publish_private(dry_run=True)
         return 0
 
     bulk_save(WEEKS, weeks)
     bulk_save(RACE, [race])
+    publish_private(dry_run=False)
     return 0
 
 
