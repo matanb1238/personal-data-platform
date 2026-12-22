@@ -45,6 +45,12 @@ CONTRACT = {
     "duration_min": "durationMin",
     "longest_run_km": "longestRunKm",
     "pace_min_km": "paceMinKm",
+    # v2 (Dec 22): weekly split by run kind, easy-run pace, Garmin's predicted half time.
+    "easy_km": "easyKm",
+    "quality_km": "qualityKm",
+    "long_km": "longKm",
+    "easy_pace_min_km": "easyPaceMinKm",
+    "pred_half_s": "predHalfS",
 }
 
 COLLECTIONS = [
@@ -58,6 +64,11 @@ COLLECTIONS = [
             {"key": "durationMin", "displayName": "Duration (min)", "type": "NUMBER"},
             {"key": "longestRunKm", "displayName": "Longest run (km)", "type": "NUMBER"},
             {"key": "paceMinKm", "displayName": "Pace (min/km)", "type": "TEXT"},
+            {"key": "easyKm", "displayName": "Easy km", "type": "NUMBER"},
+            {"key": "qualityKm", "displayName": "Quality km", "type": "NUMBER"},
+            {"key": "longKm", "displayName": "Long-run km", "type": "NUMBER"},
+            {"key": "easyPaceMinKm", "displayName": "Easy pace (min/km)", "type": "TEXT"},
+            {"key": "predHalfS", "displayName": "Predicted half (s)", "type": "NUMBER"},
         ],
     },
     {
