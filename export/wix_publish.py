@@ -85,10 +85,13 @@ COLLECTIONS = [
 ]
 PUBLIC_READ = {"insert": "ADMIN", "update": "ADMIN", "remove": "ADMIN", "read": "ANYONE"}
 
-# PRIVATE health data (owner-only area). Each item is owned by Matan's member id and the
-# collection's read permission is SITE_MEMBER_AUTHOR, so only his own login can read it.
-# publish_private() checks that permission on Wix before every write and stops if it differs.
+# Health data for the site's health page. Dec 22: at Matan's request these collections are
+# readable by ANYONE (no login). publish_private() checks the read permission matches
+# HEALTH_READ before every write and stops if it differs, so a change on Wix is noticed.
+# To make them owner-only again: set HEALTH_READ = "SITE_MEMBER_AUTHOR", change the collections
+# on Wix to match, and set WIX_PRIVATE_MEMBER_ID so every item is owned by his member id.
 PRIVATE_READ = "SITE_MEMBER_AUTHOR"
+HEALTH_READ = "ANYONE"
 PRIVATE = {
     "HealthDaily": ("marts.pvt_race_health_daily", [
         "day", "run_km", "resting_hr", "hrv_ms", "hrv_week_avg_ms", "hrv_status", "sleep_score",
@@ -113,10 +116,10 @@ def private_read_permission(collection: str) -> str | None:
 
 
 def publish_private(dry_run: bool) -> None:
-    """Push the private health marts, owned by WIX_PRIVATE_MEMBER_ID. Skips when that is not set."""
+    """Push the health marts. Items are owned by WIX_PRIVATE_MEMBER_ID when it is set."""
     member = os.getenv("WIX_PRIVATE_MEMBER_ID")
-    if not member:
-        log.info("WIX_PRIVATE_MEMBER_ID not set: private health collections skipped")
+    if HEALTH_READ == PRIVATE_READ and not member:
+        log.info("WIX_PRIVATE_MEMBER_ID not set: owner-only health collections skipped")
         return
     for collection, (table, cols) in PRIVATE.items():
         with connect() as con:
@@ -124,13 +127,13 @@ def publish_private(dry_run: bool) -> None:
             names = [d[0] for d in cur.description]
             rows = [dict(zip(names, row)) for row in cur.fetchall()]
         items = [{"id": row["wix_id"],
-                  "data": {**{camel(c): to_json_value(row[c]) for c in cols}, "_owner": member}} for row in rows]
+                  "data": {**{camel(c): to_json_value(row[c]) for c in cols}, **({"_owner": member} if member else {})}} for row in rows]
         if dry_run:
             log.info("%s: %d private items (not printed)", collection, len(items))
             continue
         read = private_read_permission(collection)
-        if read != PRIVATE_READ:
-            raise RuntimeError(f"{collection}: read permission is {read!r}, expected {PRIVATE_READ}; refusing to publish health data")
+        if read != HEALTH_READ:
+            raise RuntimeError(f"{collection}: read permission is {read!r}, expected {HEALTH_READ}; refusing to publish health data")
         bulk_save(collection, items)
 
 

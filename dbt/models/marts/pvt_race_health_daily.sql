@@ -1,4 +1,4 @@
--- PRIVATE health slice for the race site's owner-only area. Rows go to the Wix collection
+-- Health slice for the race site health page (Wix HealthDaily, readable by anyone since Dec 22 at his request).
 -- HealthDaily, which only Matan's own member account can read (read = SITE_MEMBER_AUTHOR,
 -- every item owned by his member id). The exporter refuses to write if that permission is not set.
 -- One row per day from the block start: recovery, sleep, HRV, resting HR, load, and the day's km.
