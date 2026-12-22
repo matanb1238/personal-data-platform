@@ -74,5 +74,12 @@ with DAG(
         retries=0,
     )
 
+    publish_wix = BashOperator(
+        task_id="publish_wix",
+        bash_command=f"{PYTHON} -m export.wix_publish",
+        cwd=PROJECT_DIR,
+    )
+
     [garmin, todoist, tracker, git] >> load_raw >> dbt >> summary
-    [garmin, todoist, tracker, git, load_raw, dbt, summary] >> watcher
+    dbt >> publish_wix
+    [garmin, todoist, tracker, git, load_raw, dbt, summary, publish_wix] >> watcher

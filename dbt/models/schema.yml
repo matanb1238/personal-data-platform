@@ -121,3 +121,16 @@ models:
         data_tests: [unique, not_null]
       - name: run_km
         data_tests: [not_null]
+  - name: pub_race_weekly
+    description: >
+      Public weekly running totals for the race site (Wix CMS). The only model that leaves the machine;
+      columns are fixed by tests/assert_pub_race_weekly_columns.sql.
+    columns:
+      - name: wix_id
+        data_tests: [unique, not_null]
+      - name: week_start
+        data_tests: [unique, not_null]
+      - name: runs
+        data_tests: [not_null]
+      - name: distance_km
+        data_tests: [not_null]
