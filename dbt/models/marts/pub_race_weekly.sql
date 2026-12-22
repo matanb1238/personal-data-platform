@@ -1,5 +1,5 @@
 -- Public slice for the race site: the ONLY model whose rows leave this machine.
--- Contract: race-site/wix/collections.md (v2). Weekly totals only, from the block start to the current week.
+-- Contract: race-site/wix/collections.md (v2). Weekly totals only, from var race_history_start (default: all history) to the current week.
 -- No heart rate, no per-run rows, nothing about health. Per-run fields are only used to classify runs
 -- before they are summed into the week.
 with runs as (
@@ -8,7 +8,7 @@ with runs as (
         date_trunc('week', activity_date) as week_start
     from {{ ref('stg_garmin__activities') }}
     where activity_type = 'running'
-      and activity_date >= cast('{{ var("race_block_start") }}' as date)
+      and activity_date >= cast('{{ var("race_history_start") }}' as date)
 ),
 
 ranked as (
@@ -69,4 +69,4 @@ select
 from {{ ref('fct_weekly_training') }} f
 left join per_week p on p.week_start = f.week_start
 left join predictions pr on pr.week_start = f.week_start
-where f.week_start >= cast('{{ var("race_block_start") }}' as date)
+where f.week_start >= cast('{{ var("race_history_start") }}' as date)
