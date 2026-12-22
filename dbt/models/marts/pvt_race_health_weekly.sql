@@ -1,5 +1,5 @@
--- PRIVATE weekly running physiology for the owner-only area (Wix collection HealthWeekly,
--- read = SITE_MEMBER_AUTHOR). Heart rate per week, heart rate on easy runs against their pace
+-- Weekly running physiology for the race site's health page (Wix collection HealthWeekly,
+-- readable by anyone since Dec 22, at Matan's request). Heart rate per week, heart rate on easy runs against their pace
 -- (same pace at a lower HR = fitter), cadence, and minutes in each HR zone.
 -- hrTimeInZone_1..5 come from the raw activities; verify the names with DESCRIBE before the first build.
 with runs as (
