@@ -4,7 +4,7 @@
 -- One row per day from the block start: recovery, sleep, HRV, resting HR, load, and the day's km.
 with daily as (
     select * from {{ ref('fct_daily_fitness') }}
-    where day >= cast('{{ var("race_block_start") }}' as date) and day <= current_date
+    where day >= cast('{{ var("race_history_start") }}' as date) and day <= current_date
 ),
 
 -- Resting HR from the raw daily stats (no staging model yet). Verify the column names with

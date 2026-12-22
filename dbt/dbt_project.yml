@@ -17,3 +17,4 @@ models:
 
 vars:
   race_block_start: "2026-11-30"   # Monday the training block started (race site)
+  race_history_start: "2000-01-01" # earliest day the race site shows (history before the block); 2000 = everything

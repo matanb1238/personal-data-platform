@@ -11,7 +11,7 @@ with runs as (
     from {{ ref('stg_garmin__activities') }} a
     left join {{ source('raw', 'garmin_activities') }} z on z.activityId = a.activity_id
     where a.activity_type = 'running'
-      and a.activity_date >= cast('{{ var("race_block_start") }}' as date)
+      and a.activity_date >= cast('{{ var("race_history_start") }}' as date)
 ),
 
 easy as (
